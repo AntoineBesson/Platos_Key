@@ -66,7 +66,11 @@ def main(argv: list[str] | None = None) -> int:
             z_sw = wm.encode_obs(o)["visual"]
         n_tok = z_nat.shape[2]
         spec["patch_grid"] = [int(n_tok**0.5)] * 2
-        acts = act[: cfg.num_hist + 3].unsqueeze(0).cuda().float()
+        # The slice holds raw env actions; the world model takes frameskip of them per step.
+        fs = int(cfg.frameskip)
+        t = act.shape[0] // fs
+        acts = rearrange(act[: t * fs], "(t f) d -> 1 t (f d)", f=fs).cuda().float()
+        spec["slice_actions_shape"] = list(act.shape)
         r_nat, _ = wm.rollout({"visual": vis[:, :1], "proprio": prop[:, :1]}, acts)
         with swap_encoder(wm, sw):
             r_sw, _ = wm.rollout({"visual": vis[:, :1], "proprio": prop[:, :1]}, acts)
