@@ -22,6 +22,10 @@ cd ~/pkw
 git log --oneline -1; git -C third_party/dino_wm log --oneline -1
 nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader
 case "$TASK" in wall) M=wall_single ;; *) M=$TASK ;; esac
+if [ "$TASK" = point_maze ]; then  # mujoco-py built by scripts/cluster/setup_mujoco.sh
+  export MUJOCO_PY_NVIDIA_LIB=/usr/lib64
+  export LD_LIBRARY_PATH=$HOME/.mujoco/mujoco210/bin:$HOME/.mujoco/pkw_gl/lib:/usr/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+fi
 if [ "${CHECK:-0}" = 1 ]; then
   uv run python -m pkw.wm.check_identity --ckpt-dir "$CKPT/outputs/$M" --data-dir "$DATA" \
       --out "results/e0/identity_$TASK.json"

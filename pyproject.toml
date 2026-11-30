@@ -45,6 +45,10 @@ wm = [
     "accelerate>=0.26",
 ]
 
+# S3: PointMaze. mujoco-py 2.1 compiles on first import against MuJoCo 2.1 binaries and GL libraries;
+# on the cluster, run scripts/cluster/setup_mujoco.sh after syncing.
+maze = ["mujoco-py>=2.1,<2.2", "cython<3", "patchelf>=0.17"]
+
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
