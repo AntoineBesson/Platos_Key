@@ -41,7 +41,19 @@ One block per session. Each session updates its own block at the end of every ru
 
 ## S3 World model
 
-- Not started. Starts after S0 merges. First task: add the DINO-WM submodule (see S0), then E0 on PushT.
+- Done (30 Nov 2026, branch `feat/wm`):
+  - `third_party/dino_wm` submodule pinned at `0a9492f` (DINO-WM `main`, the commit with the plan configs for the released checkpoints).
+  - `uv.lock` committed. New `wm` extra with DINO-WM's planning deps (gym 0.23.1, pymunk 6.8.0, hydra, decord, ...): `uv sync --extra cu126 --extra wm`.
+  - `src/pkw/wm/`: `dinowm.py` runs DINO-WM's own `planning_main` from the pkw env with three shims and no edit to the submodule (docs/DECISIONS.md); `adapter.py` has `DinoWM` (`WorldModel`: `encode_native`, `rollout`, `plan`), `SwappedEncoder(donor, map)`, `IdentityMap` and `swap_encoder`; `e0.py` is the E0 entry point; `check_identity.py` checks the identity swap on the real checkpoint.
+  - `configs/recipient.yaml` filled from the three checkpoints: `dinov2_vits14`, `x_norm_patchtokens`, 384 dims, 224 px frames resized to 196 px, 14 x 14 grid, mean/std 0.5, patch tokens only. S1's reading is confirmed.
+  - Tests (`tests/wm/`, CPU, tiny modules, the real `VWorldModel` from the submodule): identity swap equals the native latents and the native rollout within 1e-5. Full suite: 110 passed, 6 skipped.
+  - Cluster: everything runs on Antoine's Slurm cluster (docs/cluster.md), data and checkpoints are in `~/pkw_data`.
+- E0 results: see docs/EXPERIMENTS.md.
+- Blocked:
+  - PointMaze: needs mujoco-py with MuJoCo 2.1. The nodes (AlmaLinux 10) have libEGL and libGL but no GL headers, no libOSMesa and no libOpenGL, so mujoco-py does not build as is. Options: build it with the EGL path plus downloaded headers, or run PointMaze in a container if the cluster offers one.
+  - DINOv3 weights: Antoine accepts the license on Hugging Face and runs `hf auth login` once on the gateway.
+- Note for S2: on the GPU node, 4 tests in `tests/test_align.py` (learned linear, MLP) fail with a RuntimeError; they pass on CPU. Details in the weights job log.
+- GPU hours: see docs/EXPERIMENTS.md.
 
 ## S4 Active vision
 

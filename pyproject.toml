@@ -40,6 +40,8 @@ wm = [
     "submitit>=1.5",
     "wandb>=0.16",
     "psutil>=5.9",
+    # The checkpoints pickle their accelerate optimizers next to the model modules.
+    "accelerate>=0.26",
 ]
 
 [dependency-groups]
