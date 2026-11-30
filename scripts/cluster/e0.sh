@@ -27,5 +27,6 @@ if [ "${CHECK:-0}" = 1 ]; then
       --out "results/e0/identity_$TASK.json"
 fi
 uv run python -m pkw.wm.e0 --task "$TASK" --ckpt-base "$CKPT" --data-dir "$DATA" \
-    --seed "$SEED" --n-evals "$N_EVALS" --planner "$PLANNER" \n    --run-id "${TASK}_${PLANNER}_n${N_EVALS}_s${SEED}_${SLURM_JOB_ID}" $EXTRA
+    --seed "$SEED" --n-evals "$N_EVALS" --planner "$PLANNER" \
+    --run-id "${TASK}_${PLANNER}_n${N_EVALS}_s${SEED}_${SLURM_JOB_ID}" $EXTRA
 echo JOB_OK
