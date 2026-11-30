@@ -25,6 +25,7 @@ cu126 = ["torch>=2.9", "torchvision>=0.24"]
 # mujoco-py and MuJoCo 2.1 binaries, set up apart (docs/cluster.md).
 wm = [
     "hydra-core>=1.2",
+    "hydra-submitit-launcher>=1.2",
     "omegaconf>=2.3",
     "einops>=0.4",
     "gym==0.23.1",

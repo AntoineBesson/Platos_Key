@@ -595,6 +595,19 @@ wheels = [
 ]
 
 [[package]]
+name = "hydra-submitit-launcher"
+version = "1.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "hydra-core" },
+    { name = "submitit" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4f/93/8f19eba16318fe79f17ae5a86ed4efc9641c33151f67a0f172fbd15ddd41/hydra-submitit-launcher-1.2.0.tar.gz", hash = "sha256:e14c8eb46d020fac60ba25f82bcc368dc55851d2683dc95c88631ffcf15e4a34", size = 4875, upload-time = "2022-05-17T22:19:47.548Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/9b/0ea17f1780004c52f83566b5ca78a0844c93f5abdbbf625e40962af1ffcc/hydra_submitit_launcher-1.2.0-py3-none-any.whl", hash = "sha256:51ce468fbc91211c3a46677eefde94bbb9f721c9545af0be6dd0a95658515613", size = 5207, upload-time = "2022-05-17T22:19:45.664Z" },
+]
+
+[[package]]
 name = "idna"
 version = "3.20"
 source = { registry = "https://pypi.org/simple" }
@@ -1286,6 +1299,7 @@ wm = [
     { name = "einops" },
     { name = "gym" },
     { name = "hydra-core" },
+    { name = "hydra-submitit-launcher" },
     { name = "imageio" },
     { name = "matplotlib" },
     { name = "omegaconf" },
@@ -1312,6 +1326,7 @@ requires-dist = [
     { name = "einops", marker = "extra == 'wm'", specifier = ">=0.4" },
     { name = "gym", marker = "extra == 'wm'", specifier = "==0.23.1" },
     { name = "hydra-core", marker = "extra == 'wm'", specifier = ">=1.2" },
+    { name = "hydra-submitit-launcher", marker = "extra == 'wm'", specifier = ">=1.2" },
     { name = "imageio", marker = "extra == 'wm'", specifier = ">=2.34" },
     { name = "matplotlib", marker = "extra == 'wm'", specifier = ">=3.8" },
     { name = "numpy", specifier = ">=1.26" },
