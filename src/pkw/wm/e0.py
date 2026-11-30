@@ -21,6 +21,9 @@ import yaml
 
 from pkw.wm.dinowm import REPO, run_plan
 
+# goal_source of each task's own plan config, reused for the open-loop CEM runs (plan.yaml).
+GOAL_SOURCE = {"pusht": "dset", "wall": "random_state", "point_maze": "random_state"}
+
 TASKS = {
     "pusht": ("plan_pusht", "pusht"),
     "wall": ("plan_wall", "wall_single"),
@@ -48,6 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ckpt-base", required=True, help="folder holding outputs/<model_name>/")
     p.add_argument("--data-dir", required=True, help="DATASET_DIR, holding pusht_noise/ etc.")
     p.add_argument("--seed", type=int, default=99)
+    p.add_argument("--planner", choices=["mpc_cem", "cem"], default="mpc_cem",
+                   help="mpc_cem: the task's plan config (paper Table 1); cem: open loop, "
+                        "conf/planner/cem.yaml (paper Table 8)")
     p.add_argument("--n-evals", type=int, default=None, help="default: the config's (50)")
     p.add_argument("--out-root", default=str(REPO / "results" / "e0"))
     p.add_argument("--run-id", default=None)
@@ -56,14 +62,18 @@ def main(argv: list[str] | None = None) -> int:
 
     os.environ["DATASET_DIR"] = str(Path(a.data_dir).resolve())
     config_name, model_name = TASKS[a.task]
-    overrides = [
+    extra = []
+    if a.planner == "cem":
+        config_name = "plan"
+        extra = ["planner=cem", f"goal_source={GOAL_SOURCE[a.task]}", "n_evals=50"]
+    overrides = [*extra,
         f"model_name={model_name}",
         f"ckpt_base_path={Path(a.ckpt_base).resolve()}",
         f"seed={a.seed}",
         *([f"n_evals={a.n_evals}"] if a.n_evals else []),
         *a.overrides,
     ]
-    run_id = a.run_id or f"{a.task}_s{a.seed}_{time.strftime('%Y%m%d-%H%M%S')}"
+    run_id = a.run_id or f"{a.task}_{a.planner}_s{a.seed}_{time.strftime('%Y%m%d-%H%M%S')}"
     out = Path(a.out_root) / run_id
     out.mkdir(parents=True, exist_ok=True)
     sha, sub_sha = git_sha(), git_sha(REPO / "third_party" / "dino_wm")

@@ -9,11 +9,12 @@
 #   cd ~/pkw && sbatch --job-name=e0_pusht --output=$HOME/pkw_jobs/%x_%j.out \
 #       --export=ALL,TASK=pusht,N_EVALS=50 scripts/cluster/e0.sh
 #
+# PLANNER: mpc_cem (default) | cem (open loop).
 # TASK: pusht | wall | point_maze.  N_EVALS: episodes (the paper uses 50).  SEED: default 99.
 # CHECK=1 runs the identity-swap check on the real checkpoint first.  EXTRA: Hydra overrides.
 set -euo pipefail
 : "${TASK:?}"
-N_EVALS=${N_EVALS:-50}; SEED=${SEED:-99}; EXTRA=${EXTRA:-}
+N_EVALS=${N_EVALS:-50}; SEED=${SEED:-99}; EXTRA=${EXTRA:-}; PLANNER=${PLANNER:-mpc_cem}
 module purge; unset PYTHONPATH
 export PATH=$HOME/.local/bin:$PATH UV_NO_SYNC=1 PYTHONUNBUFFERED=1
 DATA=$HOME/pkw_data/data CKPT=$HOME/pkw_data/checkpoints
@@ -26,5 +27,5 @@ if [ "${CHECK:-0}" = 1 ]; then
       --out "results/e0/identity_$TASK.json"
 fi
 uv run python -m pkw.wm.e0 --task "$TASK" --ckpt-base "$CKPT" --data-dir "$DATA" \
-    --seed "$SEED" --n-evals "$N_EVALS" --run-id "${TASK}_n${N_EVALS}_s${SEED}_${SLURM_JOB_ID}" $EXTRA
+    --seed "$SEED" --n-evals "$N_EVALS" --planner "$PLANNER" \n    --run-id "${TASK}_${PLANNER}_n${N_EVALS}_s${SEED}_${SLURM_JOB_ID}" $EXTRA
 echo JOB_OK
