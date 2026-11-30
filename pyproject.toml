@@ -3,29 +3,38 @@ name = "pkw"
 version = "0.1.0"
 description = "Plato's Key for world models: closed-form encoder swaps into a frozen DINO-WM"
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "torch>=2.4",
     "numpy>=1.26",
     "safetensors>=0.4",
     "pyyaml>=6.0",
+    # S1 encoders: DINOv3, SigLIP 2, V-JEPA 2 wrappers; PyAV decodes DINO-WM episode videos.
+    "transformers>=4.56",
+    "av>=12",
+    # CanViT-B donor (S1) and canvas builder (S4); needs Python >= 3.12 and torch >= 2.9.
+    "canvit-pytorch>=0.2.1,<0.3",
 ]
 
 [project.optional-dependencies]
-# Pick exactly one: `uv sync --extra cpu` (CI, laptops) or `uv sync --extra cu124` (RTX 2060, rented GPU).
-cpu = ["torch>=2.4"]
-cu124 = ["torch>=2.4"]
+# Pick exactly one: `uv sync --extra cpu` (CI, laptops) or `uv sync --extra cu126` (RTX 2060, rented GPU).
+cpu = ["torch>=2.9", "torchvision>=0.24"]
+cu126 = ["torch>=2.9", "torchvision>=0.24"]
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cu124" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cu126" }]]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
-    { index = "pytorch-cu124", extra = "cu124" },
+    { index = "pytorch-cu126", extra = "cu126" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cu126" },
 ]
 
 [[tool.uv.index]]
@@ -34,8 +43,8 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [[tool.uv.index]]
-name = "pytorch-cu124"
-url = "https://download.pytorch.org/whl/cu124"
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
 explicit = true
 
 [build-system]
@@ -47,7 +56,7 @@ packages = ["src/pkw"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py312"
 extend-exclude = ["third_party"]
 
 [tool.ruff.lint]

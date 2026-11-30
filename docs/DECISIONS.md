@@ -41,3 +41,6 @@ arXiv 2609.05461 shows closed-loop success can hide a latent that ranks actions 
 
 Ridge solves (X~^T X~ + alpha n I) W = X~^T Y~, so one alpha grid works for any fit-split size. The intercept is not penalised.
 
+### 2026-11-30: Python 3.12 and the cu126 extra (S1)
+
+Antoine chose to move from Python 3.11 to 3.12 so `canvit-pytorch` (Python >= 3.12, torch >= 2.9) installs in the main environment for the CanViT donor (E1) and canvas builder (E2). PyTorch publishes no cu124 wheels after 2.6, so the GPU extra is now `cu126` (`uv sync --extra cu126`), which still supports the RTX 2060 (sm_75).
