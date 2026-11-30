@@ -54,7 +54,7 @@ def _stub_mujoco_py() -> None:
     """
     import importlib.util
 
-    if importlib.util.find_spec("mujoco_py") is not None:
+    if "mujoco_py" in sys.modules or importlib.util.find_spec("mujoco_py") is not None:
         return
     m = types.ModuleType("mujoco_py")
 
