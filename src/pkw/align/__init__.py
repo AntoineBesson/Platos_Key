@@ -5,7 +5,12 @@ state_dict(). Closed-form maps fit from streamed float64 statistics, so n can ex
 """
 
 from pkw.align.base import AffineMap
-from pkw.align.controls import RandomOrthogonal, ShuffledProcrustes, random_semi_orthogonal
+from pkw.align.controls import (
+    RandomOrthogonal,
+    ShuffledProcrustes,
+    random_semi_orthogonal,
+    shuffle_index,
+)
 from pkw.align.learned import MLP, LearnedLinear
 from pkw.align.pairs import apply_to_grid, grid_to_pairs
 from pkw.align.procrustes import PCAProcrustes, ProcrustesScale
@@ -30,4 +35,5 @@ __all__ = [
     "load_map",
     "random_semi_orthogonal",
     "select_ridge_alpha",
+    "shuffle_index",
 ]

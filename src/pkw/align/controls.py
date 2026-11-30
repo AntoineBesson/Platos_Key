@@ -5,7 +5,7 @@ from __future__ import annotations
 import torch
 from torch import Tensor
 
-from pkw.align.procrustes import ProcrustesScale
+from pkw.align.procrustes import ProcrustesScale, _scales
 from pkw.align.stats import DEFAULT_CHUNK, CrossStats
 
 
@@ -31,12 +31,28 @@ class RandomOrthogonal(ProcrustesScale):
         return {"seed": self.seed, "scale": self.scale_mode}
 
     def fit_stats(self, st: CrossStats) -> RandomOrthogonal:
-        # Scale is the Procrustes fit's own scale, so only the direction differs.
+        # Same scale rule as ProcrustesScale, applied to the random R, so the output norm matches
+        # ||Y~|| like the Procrustes and shuffled fits do and only the direction differs.
         ref = ProcrustesScale(scale=self.scale_mode).fit_stats(st)
         R = random_semi_orthogonal(st.d_s, st.d_t, self.seed).to(st.xty.device)
-        sc = {k[len("scale_") :]: v for k, v in ref.diag.items() if k.startswith("scale_")}
+        fro2_xr = torch.einsum("ij,ik,kj->", R, st.gram_x(), R)
+        sc = _scales(st.fro2_y(), st.fro2_x(), fro2_xr, (R * st.cross()).sum())
+        self.diag["scale_procrustes_fit"] = ref.scale
         self._finish(R, sc, st)
         return self
+
+
+def shuffle_index(n: int, seed: int, group_size: int | None = None) -> Tensor:
+    """Row permutation for ShuffledProcrustes. With group_size=T, whole blocks of T rows move
+    together and keep their internal order: perm[f*T + j] = frames[f]*T + j."""
+    g = torch.Generator().manual_seed(seed)
+    if group_size is None:
+        return torch.randperm(n, generator=g)
+    T = group_size
+    if n % T:
+        raise ValueError(f"n={n} is not a multiple of group_size={T}")
+    frames = torch.randperm(n // T, generator=g)
+    return (frames[:, None] * T + torch.arange(T)).reshape(-1)
 
 
 class ShuffledProcrustes(ProcrustesScale):
@@ -58,15 +74,7 @@ class ShuffledProcrustes(ProcrustesScale):
 
     def fit(self, X: Tensor, Y: Tensor, chunk: int = DEFAULT_CHUNK) -> ShuffledProcrustes:
         n = Y.shape[0]
-        g = torch.Generator().manual_seed(self.seed)
-        if self.group_size is None:
-            perm = torch.randperm(n, generator=g)
-        else:
-            T = self.group_size
-            if n % T:
-                raise ValueError(f"n={n} is not a multiple of group_size={T}")
-            frames = torch.randperm(n // T, generator=g)
-            perm = (frames[:, None] * T + torch.arange(T)).reshape(-1)
+        perm = shuffle_index(n, self.seed, self.group_size)
         st = CrossStats(X.shape[1], Y.shape[1], device=X.device)
         for i in range(0, n, chunk):
             st.update(X[i : i + chunk], Y[perm[i : i + chunk].to(Y.device)])

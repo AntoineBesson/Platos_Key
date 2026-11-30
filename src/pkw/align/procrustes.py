@@ -26,7 +26,10 @@ class ProcrustesScale(AffineMap):
 
     scale="projected" (default) uses ||Y~||_F / ||X~ R||_F. It is the Hazy ratio
     ||Y~||_F / ||X~||_F whenever d_s <= d_t, and stays correct when d_s > d_t, where the Hazy
-    ratio shrinks the map by about sqrt(d_t / d_s). All three scales are logged in `diag`.
+    ratio shrinks the map, by up to sqrt(d_t / d_s) (reached for isotropic donors; much less for
+    the anisotropic spectra of real ViT features). All three scales are logged in `diag`; report
+    scale_hazy / scale_projected per donor. The norm-matched scale is not MSE-optimal under
+    noise: scale_lstsq is smaller.
     """
 
     name = "procrustes"

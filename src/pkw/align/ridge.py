@@ -30,7 +30,10 @@ class Ridge(AffineMap):
     def fit_stats(self, st: CrossStats) -> Ridge:
         G = st.gram_x()
         A = G + self.alpha * st.n * torch.eye(st.d_s, dtype=G.dtype, device=G.device)
-        W = torch.linalg.solve(A, st.cross())
+        if self.alpha > 0:
+            W = torch.linalg.solve(A, st.cross())
+        else:  # minimum-norm least squares; safe on a rank-deficient Gram
+            W = torch.linalg.lstsq(A, st.cross(), driver="gelsd").solution
         self.diag["alpha"] = self.alpha
         self._set(W, st)
         return self

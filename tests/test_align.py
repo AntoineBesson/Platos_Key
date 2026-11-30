@@ -15,7 +15,9 @@ from pkw.align import (
     apply_to_grid,
     grid_to_pairs,
     load_map,
+    random_semi_orthogonal,
     select_ridge_alpha,
+    shuffle_index,
 )
 from pkw.metrics import relative_residual, retrieval_top1
 from pkw.types import LatentMap, TokenGrid
@@ -247,14 +249,95 @@ def test_random_orthogonal_has_procrustes_scale_and_means():
     assert (R @ R.T - torch.eye(20, dtype=torch.float64)).abs().max() < 1e-5
 
 
-def test_shuffled_by_frame_keeps_positions():
-    """Frame-level shuffle pairs patch (i, j) of frame a with patch (i, j) of frame b."""
-    tokens = 16
-    X, Y, _, _ = related_pair(tokens * 50, 12, 12, 0.0, 21)
-    m = ShuffledProcrustes(seed=0, group_size=tokens).fit(X, Y)
-    assert m.diag["group_size"] == tokens
+def test_shuffle_index_moves_whole_frames():
+    T = 5
+    perm = shuffle_index(40, seed=3, group_size=T)
+    assert sorted(perm.tolist()) == list(range(40))
+    blocks = perm.reshape(-1, T)
+    assert (blocks % T == torch.arange(T)).all()  # every row keeps its position j
+    assert (blocks // T == (blocks[:, :1] // T)).all()  # each block is one source frame
+    assert not torch.equal(blocks[:, 0] // T, torch.arange(8))  # frames actually move
     with pytest.raises(ValueError):
-        ShuffledProcrustes(group_size=7).fit(X, Y)
+        shuffle_index(41, seed=0, group_size=T)
+
+
+def test_frame_shuffle_keeps_positional_signal_token_shuffle_does_not():
+    """Content is unrelated across sides; only patch position links them. Frame shuffling
+    keeps position pairs, so its fit still maps position codes; token shuffling does not."""
+    g = gen(21)
+    T, d, frames = 16, 16, 300
+    Px, Py = rand_semi_orthogonal(T, d, g), rand_semi_orthogonal(T, d, g)  # position codes
+
+    def side(P, nf):
+        return P.repeat(nf, 1) + 0.3 * torch.randn(nf * T, d, generator=g, dtype=torch.float64)
+
+    X, Y = side(Px, frames), side(Py, frames)
+    Xt = side(Px, 20)
+    pos = torch.arange(T).repeat(20)
+
+    def pos_acc(m):
+        return float(((m(Xt).double() @ Py.T).argmax(1) == pos).double().mean())
+
+    frame = ShuffledProcrustes(seed=0, group_size=T).fit(X, Y)
+    token = ShuffledProcrustes(seed=0).fit(X, Y)
+    assert frame.diag["group_size"] == T
+    assert pos_acc(frame) > 0.9
+    assert pos_acc(token) < 0.3
+
+
+def test_procrustes_is_best_semi_orthogonal_for_anisotropic_wide_donor():
+    """d_s > d_t, anisotropic X: no exact recovery, but the fitted direction beats small
+    perturbations of itself and random R at the same scale rule."""
+    g = gen(25)
+    d_s, d_t = 40, 16
+    X = aniso_x(3000, d_s, g)
+    Y = X @ torch.randn(d_s, d_t, generator=g, dtype=torch.float64) + torch.randn(
+        3000, d_t, generator=g, dtype=torch.float64
+    )
+    m = ProcrustesScale(scale="lstsq").fit(X, Y)
+    Xc, Yc = X - X.mean(0), Y - Y.mean(0)
+
+    def best_res(R):  # residual at the least-squares scale for this R
+        P = Xc @ R
+        return float((Yc - (P * Yc).sum() / (P * P).sum() * P).norm())
+
+    base = best_res(m.R.double())
+    for i in range(10):
+        Q, _ = torch.linalg.qr(
+            m.R.double() + 0.05 * torch.randn(d_s, d_t, generator=g, dtype=torch.float64)
+        )
+        assert best_res(Q) >= base - 1e-9
+        assert best_res(random_semi_orthogonal(d_s, d_t, i)) > base
+
+
+def test_random_orthogonal_is_norm_matched_for_wide_anisotropic_donor():
+    g = gen(26)
+    X = aniso_x(2000, 48, g)
+    Y = aniso_x(2000, 16, g)
+    ro = RandomOrthogonal(seed=1).fit(X, Y)
+    out = ro(X).double()
+    ratio = float((out - out.mean(0)).norm() / (Y - Y.mean(0)).norm())
+    assert abs(ratio - 1) < 1e-4
+    assert ro.diag["scale_procrustes_fit"] > 0
+
+
+def test_ridge_alpha_zero_on_rank_deficient_gram():
+    g = gen(27)
+    Z = torch.randn(500, 5, generator=g, dtype=torch.float64)
+    X = Z @ torch.randn(5, 12, generator=g, dtype=torch.float64)  # rank 5 in 12 dims
+    Y = Z @ torch.randn(5, 4, generator=g, dtype=torch.float64)
+    m = Ridge(alpha=0.0).fit(X, Y)
+    assert relative_residual(m(X), Y) < 1e-4
+
+
+def test_learned_map_logs_val_and_leaves_global_rng_alone():
+    X, Y = torch.randn(400, 6, generator=gen(28)), torch.randn(400, 4, generator=gen(29))
+    torch.manual_seed(123)
+    expected = torch.rand(1)
+    torch.manual_seed(123)
+    m = MLP(hidden=8, epochs=3, seed=7).fit(X, Y, val=(X[:50], Y[:50]))
+    assert torch.equal(torch.rand(1), expected)
+    assert len(m.diag["val_residual"]) == 3
 
 
 # ---------------------------------------------------------------- plumbing

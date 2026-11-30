@@ -57,7 +57,7 @@ def mknn(A: Tensor, B: Tensor, k: int = 10, chunk: int = 4096) -> float:
         raise ValueError("A and B must be paired row by row")
     na, nb = _knn(A, k, chunk), _knn(B, k, chunk)
     n = A.shape[0]
-    ma = torch.zeros(n, n, dtype=torch.bool) if n <= 20_000 else None
+    ma = torch.zeros(n, n, dtype=torch.bool) if n <= 4_096 else None  # <= 16 MB
     if ma is not None:
         ma[torch.arange(n)[:, None], na.cpu()] = True
         overlap = ma[torch.arange(n)[:, None], nb.cpu()].sum(1)

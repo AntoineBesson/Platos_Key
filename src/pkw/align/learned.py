@@ -31,10 +31,12 @@ class _Trained:
     def config(self) -> dict:
         return self._cfg()
 
-    def fit(self, X: Tensor, Y: Tensor) -> _Trained:
+    def fit(self, X: Tensor, Y: Tensor, val: tuple[Tensor, Tensor] | None = None) -> _Trained:
         """Standardises both sides with fit-split statistics, then minimises MSE.
 
-        X and Y stay where they are (CPU is fine); minibatches move to `device`.
+        X and Y stay where they are (CPU is fine); minibatches move to `device`. If `val` is
+        given as (X_val, Y_val), the val relative residual after each epoch is logged in
+        diag["val_residual"] for choosing epochs, lr and width on val (rule 4).
         """
         g = torch.Generator().manual_seed(self.seed)
         dev = torch.device(self.device or ("cuda" if torch.cuda.is_available() else "cpu"))
@@ -42,13 +44,14 @@ class _Trained:
         d_t = Y.shape[1]
         self.mu_x, self.sd_x = _moments(X)
         self.mu_y, self.sd_y = _moments(Y)
-        torch.manual_seed(self.seed)
-        self.net = self._build(d_s, d_t).to(dev)
+        with torch.random.fork_rng(devices=[]):  # seeded init without touching the global RNG
+            torch.manual_seed(self.seed)
+            self.net = self._build(d_s, d_t).to(dev)
         opt = torch.optim.Adam(self.net.parameters(), lr=self.lr, weight_decay=self.weight_decay)
         steps = self.epochs * max(1, -(-n // self.batch_size))
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps)
         mx, sx, my, sy = (t.to(dev) for t in (self.mu_x, self.sd_x, self.mu_y, self.sd_y))
-        losses = []
+        losses, val_res = [], []
         for _ in range(self.epochs):
             perm = torch.randperm(n, generator=g)
             tot = 0.0
@@ -63,7 +66,13 @@ class _Trained:
                 sched.step()
                 tot += loss.item() * len(idx)
             losses.append(tot / n)
+            if val is not None:
+                self.net.eval()
+                val_res.append(_rel_residual(self(val[0]), val[1]))
+                self.net.train()
         self.diag.update({"final_train_mse_std": losses[-1], "n_fit": n})
+        if val is not None:
+            self.diag["val_residual"] = val_res
         self.net.eval()
         return self
 
@@ -93,6 +102,11 @@ class _Trained:
         self.net.eval()
         self.diag = dict(sd.get("diag", {}))
         return self
+
+
+def _rel_residual(pred: Tensor, target: Tensor) -> float:
+    p, t = pred.double().cpu(), target.double().cpu()
+    return float((p - t).norm() / (t - t.mean(0)).norm())
 
 
 def _moments(X: Tensor) -> tuple[Tensor, Tensor]:
