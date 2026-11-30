@@ -9,12 +9,15 @@ dependencies = [
     "numpy>=1.26",
     "safetensors>=0.4",
     "pyyaml>=6.0",
+    # S1 encoders: DINOv3, SigLIP 2, V-JEPA 2 wrappers; PyAV decodes DINO-WM episode videos.
+    "transformers>=4.56",
+    "av>=12",
 ]
 
 [project.optional-dependencies]
 # Pick exactly one: `uv sync --extra cpu` (CI, laptops) or `uv sync --extra cu124` (RTX 2060, rented GPU).
-cpu = ["torch>=2.4"]
-cu124 = ["torch>=2.4"]
+cpu = ["torch>=2.4", "torchvision>=0.19"]
+cu124 = ["torch>=2.4", "torchvision>=0.19"]
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.6"]
@@ -24,6 +27,10 @@ conflicts = [[{ extra = "cpu" }, { extra = "cu124" }]]
 
 [tool.uv.sources]
 torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu124", extra = "cu124" },
+]
+torchvision = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu124", extra = "cu124" },
 ]
