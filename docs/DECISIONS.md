@@ -25,6 +25,22 @@ CI installs CPU torch to stay small and fast; the RTX 2060 and rented GPUs use `
 
 S0 could not pin a DINO-WM commit from its environment, so S3 adds the submodule at the commit it reproduces with.
 
+### 2026-11-30: Procrustes scale when the donor is wider than the recipient (S2)
+
+The Hazy scale is ||Y~||_F / ||X~||_F. When d_s > d_t (ViT-B donors into a smaller DINOv2), R keeps only d_t directions of X, so that ratio shrinks the map, by up to sqrt(d_t / d_s). The full factor is reached for isotropic donors (a synthetic known answer misses by exactly that). Real ViT features are anisotropic and the gap shrinks: in Antoine's 768 to 384 simulation (n = 20k, 30% noise, power-law donor spectrum with decay a), Hazy / projected was 0.72, 0.80, 0.94 and 0.99 for a = 0, 0.5, 1.0 and 1.5. E1 tables should report the logged `scale_hazy / scale_projected` per donor. Our default is ||Y~||_F / ||X~ R||_F, which is identical to the Hazy ratio whenever d_s <= d_t and recovers the true scale in both cases. Every fit also logs the Hazy and least-squares scales in `diag`, and `ProcrustesScale(scale="hazy")` reproduces the post exactly. The norm-matched scale is not MSE-optimal under noise (lstsq / projected was 0.87 to 0.94 in the same simulation), so say so next to any relative residual. Needs Antoine's sign-off, since the handoff says the scale follows the Hazy post.
+
+`RandomOrthogonal` applies the same scale rule to its own random R, so both floors (random and shuffled) are norm-matched to ||Y~|| and differ from the real fit only in direction. The Procrustes fit's scale is kept in `diag["scale_procrustes_fit"]`.
+
+A related caveat: when d_s > d_t, noise-free Y = s X R + b is recovered exactly only if X's covariance leaves range(R) invariant (true for whitened X). With anisotropic X the rotation is the best semi-orthogonal fit, not the generator; ridge recovers any affine generator.
+
+### 2026-11-30: Action-ranking metric for E1 (S2)
+
+arXiv 2609.05461 shows closed-loop success can hide a latent that ranks actions badly. `pkw.metrics.action_ranking` compares how the swapped and the native latent rank the same K candidate action sequences per episode (Spearman, Kendall, top-1 agreement with chance 1 / K, normalised regret). It also accepts a simulator cost as reference. S5 decides where it enters E1.
+
+### 2026-11-30: Ridge alpha is per sample (S2)
+
+Ridge solves (X~^T X~ + alpha n I) W = X~^T Y~, so one alpha grid works for any fit-split size. The intercept is not penalised.
+
 ### 2026-11-30: Python 3.12 and the cu126 extra (S1)
 
 Antoine chose to move from Python 3.11 to 3.12 so `canvit-pytorch` (Python >= 3.12, torch >= 2.9) installs in the main environment for the CanViT donor (E1) and canvas builder (E2). PyTorch publishes no cu124 wheels after 2.6, so the GPU extra is now `cu126` (`uv sync --extra cu126`), which still supports the RTX 2060 (sm_75).
