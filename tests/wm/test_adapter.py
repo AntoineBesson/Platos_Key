@@ -195,3 +195,25 @@ def test_chunked_predictor_attention_is_the_same_function(tiny_vwm):
         finally:
             vit.Attention.forward = orig
     assert torch.allclose(out, ref, atol=1e-5)
+
+
+def test_dedup_encoder_encodes_identical_batches_once():
+    from pkw.wm.adapter import DedupEncoder
+
+    calls = []
+
+    class Enc(nn.Module):
+        name, emb_dim, patch_size = "dino_fake", 4, 14
+
+        def forward(self, x):
+            calls.append(x.shape[0])
+            return x.flatten(1)[:, :4].unsqueeze(1).repeat(1, 3, 1)
+
+    enc = DedupEncoder(Enc())
+    assert enc.name == "dino_fake" and enc.emb_dim == 4
+    x = torch.randn(1, 3, 2, 2).repeat(5, 1, 1, 1)
+    out = enc(x)
+    assert calls == [1] and out.shape == (5, 3, 4)
+    assert torch.equal(out, Enc()(x))
+    y = torch.randn(5, 3, 2, 2)
+    assert torch.equal(enc(y), Enc()(y)) and calls[-2] == 5

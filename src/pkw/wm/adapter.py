@@ -89,6 +89,29 @@ class SwappedEncoder(nn.Module):
         return rearrange(tokens, "b h w d -> b (h w) d").to(x.device)
 
 
+class DedupEncoder(nn.Module):
+    """Wraps ``wm.encoder``: a batch of identical images is encoded once and expanded.
+
+    DINO-WM's CEM repeats the start observation for each of its 300 samples and re-encodes the
+    copies at every optimization step. Encoding one copy gives the same tokens (up to kernel
+    batch-size effects) at 1/300 of the cost, which matters most for large donors in E1.
+    Attributes the world model reads (``name``, ``emb_dim``, ``patch_size``) pass through.
+    """
+
+    def __init__(self, inner: nn.Module):
+        super().__init__()
+        self.inner = inner
+        for k in ("name", "emb_dim", "patch_size", "latent_ndim"):
+            if hasattr(inner, k):
+                setattr(self, k, getattr(inner, k))
+
+    def forward(self, x: Tensor) -> Tensor:
+        if x.shape[0] > 1 and bool((x == x[:1]).all()):
+            z = self.inner(x[:1])
+            return z.expand(x.shape[0], *z.shape[1:])
+        return self.inner(x)
+
+
 def _identity(x: Tensor) -> Tensor:
     return x
 

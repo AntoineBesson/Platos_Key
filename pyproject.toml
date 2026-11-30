@@ -37,6 +37,7 @@ wm = [
     "matplotlib>=3.8",
     "decord==0.6.0",
     "imageio>=2.34",
+    "imageio-ffmpeg>=0.4.9",  # DINO-WM writes mp4s; without it imageio falls back to pyav and fails
     "submitit>=1.5",
     "wandb>=0.16",
     "psutil>=5.9",

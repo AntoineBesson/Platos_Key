@@ -141,12 +141,16 @@ def compose_plan_cfg(config_name: str, overrides: list[str]) -> dict:
     return cfg_to_dict(cfg)
 
 
-def run_plan(config_name: str, overrides: list[str], out_dir: Path, encoder=None) -> dict:
+def run_plan(
+    config_name: str, overrides: list[str], out_dir: Path, encoder=None, dedup: bool = True
+) -> dict:
     """Run DINO-WM planning exactly as ``plan.py`` does, writing its outputs in ``out_dir``.
 
     ``encoder``: optional module (``pkw.wm.adapter.SwappedEncoder``) installed in place of the
     checkpoint's DINOv2 encoder right after loading, with ``adapter.swap_encoder``'s rules. Every
     image the planner encodes (start, goal, MPC re-observations) then goes through it.
+    ``dedup``: wrap the native encoder in ``DedupEncoder`` (a swapped one always is), so CEM's
+    300 identical copies of the start frame are encoded once.
 
     Returns ``{"logs": <final_eval logs>, "seconds": wall time of planning_main, "cfg": ...}``.
     """
@@ -158,16 +162,20 @@ def run_plan(config_name: str, overrides: list[str], out_dir: Path, encoder=None
     cfg_dict["wandb_logging"] = False
     import plan  # DINO-WM's plan.py
 
+    from pkw.wm.adapter import DedupEncoder, _identity
+
     orig_load = plan.load_model
-    if encoder is not None:
-        def load_swapped(*args, **kwargs):
-            model = orig_load(*args, **kwargs)
-            from pkw.wm.adapter import _identity
 
-            model.encoder, model.encoder_transform = encoder, _identity
-            return model
+    def load_patched(*args, **kwargs):
+        model = orig_load(*args, **kwargs)
+        if encoder is not None:
+            model.encoder, model.encoder_transform = DedupEncoder(encoder), _identity
+        elif dedup:
+            model.encoder = DedupEncoder(model.encoder)
+        return model
 
-        plan.load_model = load_swapped
+    plan.load_model = load_patched
+
     cwd = os.getcwd()
     os.chdir(out_dir)  # plan.py writes logs.json, plan_targets.pkl and videos in the cwd
     try:

@@ -92,7 +92,10 @@ def main(argv: list[str] | None = None) -> int:
         "goal_H": cfg["goal_H"],
         "seconds_total": res["seconds"],
         "seconds_per_episode": res["seconds"] / n,
-        "note_timing": "episodes are planned as one batch, so seconds_per_episode = total / n",
+        "note_timing": "seconds_total / n; CEM plans episodes one after another, MPC adds"
+                       " replanning rounds until every episode succeeds",
+        "dedup_encoder": True,
+        "attn_chunk": int(os.environ.get("PKW_ATTN_CHUNK", "64")),
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "seed": a.seed,
         "git_sha": sha,
