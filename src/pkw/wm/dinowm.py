@@ -1,6 +1,6 @@
 """Run DINO-WM's own code (third_party/dino_wm) from the pkw environment, unmodified.
 
-Three things stand between DINO-WM's ``plan.py`` and a Python 3.12 / torch >= 2.6 environment, and
+Four things stand between DINO-WM's ``plan.py`` and a Python 3.12 / torch >= 2.6 environment, and
 this module handles each one without editing the submodule:
 
 1. ``env/__init__.py`` imports PointMaze, which imports ``gym.envs.mujoco`` (raises without
@@ -9,7 +9,9 @@ this module handles each one without editing the submodule:
 2. Checkpoints are whole pickled modules, so ``torch.load`` needs ``weights_only=False``
    (``TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1``). The encoder inside the pickle refers to the torch.hub
    ``dinov2`` package, so the hub repo is loaded once and put on ``sys.path`` before unpickling.
-3. ``plan.py``'s ``main`` forces wandb on. ``run_plan`` composes the same Hydra config and calls
+3. DINO-WM's predictor attention is run in batch chunks (same function, less memory) so CEM's
+   300 samples fit on a 16 GB P100; ``PKW_ATTN_CHUNK=0`` turns that off.
+4. ``plan.py``'s ``main`` forces wandb on. ``run_plan`` composes the same Hydra config and calls
    ``plan.planning_main`` with wandb off.
 """
 
@@ -71,6 +73,34 @@ def _stub_mujoco_py() -> None:
     sys.modules["mujoco_py"] = m
 
 
+ATTN_CHUNK = int(os.environ.get("PKW_ATTN_CHUNK", "64"))
+
+
+def _chunk_predictor_attention(chunk: int = ATTN_CHUNK) -> None:
+    """Run DINO-WM's predictor attention in batch chunks, so CEM fits in 16 GB.
+
+    ``models.vit.Attention`` materializes ``[B, 16, 588, 588]`` scores; CEM rolls out 300 samples
+    at once (6.2 GB per layer on top of the rest), which overflows a P100. Each sample's
+    attention is independent of the others, so splitting the batch computes exactly the same
+    function. ``chunk <= 0`` turns it off.
+    """
+    import models.vit as vit
+
+    if chunk <= 0 or getattr(vit.Attention.forward, "__pkw_chunked__", False):
+        return
+    orig = vit.Attention.forward
+
+    def forward(self, x):
+        if x.shape[0] <= chunk:
+            return orig(self, x)
+        import torch
+
+        return torch.cat([orig(self, xc) for xc in x.split(chunk, dim=0)], dim=0)
+
+    forward.__pkw_chunked__ = True
+    vit.Attention.forward = forward
+
+
 def _hub_dinov2_on_path() -> None:
     import torch
 
@@ -92,6 +122,7 @@ def setup(dino_wm_dir: Path = DINO_WM_DIR, hub: bool = True) -> Path:
         sys.path.insert(0, str(dino_wm_dir))
     _stub_mujoco_py()
     _stub_d4rl()
+    _chunk_predictor_attention()
     if hub:  # needed before unpickling a checkpoint
         _hub_dinov2_on_path()
     return dino_wm_dir

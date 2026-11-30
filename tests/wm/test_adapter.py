@@ -171,3 +171,27 @@ def test_identity_swap_in_vworldmodel_gives_native_latents(tiny_vwm):
         with swap_encoder(dwm.wm, sw):
             swapped = dwm.wm.encode_obs(obs)["visual"]
     assert (native - swapped).abs().max().item() < 1e-5
+
+
+def test_chunked_predictor_attention_is_the_same_function(tiny_vwm):
+    dwm, d = tiny_vwm
+    sys.path.insert(0, str(DINO_WM))
+    try:
+        import models.vit as vit
+
+        from pkw.wm.dinowm import _chunk_predictor_attention
+    finally:
+        sys.path.remove(str(DINO_WM))
+    torch.manual_seed(1)
+    x = torch.randn(10, 3 * 196, d + 8)
+    attn = dwm.wm.predictor.transformer.layers[0][0]
+    with torch.no_grad():
+        ref = attn(x)
+        orig = vit.Attention.forward
+        try:
+            _chunk_predictor_attention(chunk=3)
+            assert vit.Attention.forward is not orig
+            out = attn(x)
+        finally:
+            vit.Attention.forward = orig
+    assert torch.allclose(out, ref, atol=1e-5)
