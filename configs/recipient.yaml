@@ -1,0 +1,9 @@
+# Frozen recipient spec. Filled by S3 from the DINO-WM checkpoint config during E0.
+# Do not use any field until S3 replaces every TODO.
+model_id: TODO        # e.g. dinov2_vits14, read from checkpoint
+feature_dim: TODO
+input_resolution: TODO
+patch_size: 14
+patch_grid: TODO      # [H, W]
+tokens_consumed: TODO # patch tokens only? cls? registers?
+normalization: TODO
