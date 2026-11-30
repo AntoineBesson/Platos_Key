@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> int:
     wm, cfg = dwm.wm, dwm.cfg
     _, dset = hydra.utils.call(cfg.env.dataset, num_hist=cfg.num_hist, num_pred=cfg.num_pred,
                                frameskip=cfg.frameskip)
-    obs, act, _state, _ = dset["valid"][0]  # one slice: num_hist + num_pred frames
+    obs, act, _state, _ = dset["valid"][0]  # one whole validation trajectory
     vis = obs["visual"][: cfg.num_hist].unsqueeze(0).cuda()  # (1, H, 3, 224, 224), normalized
     prop = obs["proprio"][: cfg.num_hist].unsqueeze(0).cuda()
     o = {"visual": vis, "proprio": prop}
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
         spec["patch_grid"] = [int(n_tok**0.5)] * 2
         # The slice holds raw env actions; the world model takes frameskip of them per step.
         fs = int(cfg.frameskip)
-        t = act.shape[0] // fs
+        t = min(act.shape[0] // fs, 5)  # the planning horizon (goal_H 5)
         acts = rearrange(act[: t * fs], "(t f) d -> 1 t (f d)", f=fs).cuda().float()
         spec["slice_actions_shape"] = list(act.shape)
         r_nat, _ = wm.rollout({"visual": vis[:, :1], "proprio": prop[:, :1]}, acts)
@@ -80,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
         "encode_max_abs_err": float((z_nat - z_sw).abs().max()),
         "encode_rel_err": float((z_nat - z_sw).norm() / z_nat.norm()),
         "rollout_max_abs_err": float((r_nat["visual"] - r_sw["visual"]).abs().max()),
+        "rollout_rel_err": float((r_nat["visual"] - r_sw["visual"]).norm()
+                                 / r_nat["visual"].norm()),
         "encode_native_vs_wm_max_abs_err": float(
             (rearrange(g0.tokens, "b h w d -> b (h w) d") - z_nat[0, :1]).abs().max()),
         "token_std": float(z_nat.std()),
@@ -88,7 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.out:
         Path(a.out).parent.mkdir(parents=True, exist_ok=True)
         Path(a.out).write_text(json.dumps(res, indent=2))
-    ok = res["encode_max_abs_err"] < 1e-3 and res["rollout_max_abs_err"] < 1e-3
+    # Relative errors: tokens have std ~2.5, and GPU matmuls are not bitwise reproducible.
+    ok = res["encode_rel_err"] < 1e-4 and res["rollout_rel_err"] < 1e-3
     print("IDENTITY_OK" if ok else "IDENTITY_MISMATCH")
     return 0 if ok else 1
 
