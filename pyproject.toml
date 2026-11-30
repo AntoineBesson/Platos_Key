@@ -39,6 +39,7 @@ wm = [
     "imageio>=2.34",
     "submitit>=1.5",
     "wandb>=0.16",
+    "psutil>=5.9",
 ]
 
 [dependency-groups]
