@@ -56,7 +56,11 @@ def _stub_mujoco_py() -> None:
     """
     import importlib.util
 
-    if "mujoco_py" in sys.modules or importlib.util.find_spec("mujoco_py") is not None:
+    if "mujoco_py" in sys.modules:
+        return
+    # The real mujoco-py is used only when its runtime env is set (scripts/cluster/e0.sh does it
+    # for PointMaze): importing it without that env raises, even for PushT and Wall.
+    if os.environ.get("MUJOCO_PY_NVIDIA_LIB") and importlib.util.find_spec("mujoco_py"):
         return
     m = types.ModuleType("mujoco_py")
 
