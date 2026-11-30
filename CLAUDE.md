@@ -3,7 +3,7 @@
 Question: does a closed-form rotation + scale make world embeddings interchangeable across vision models, so a world model trained on one encoder can predict and plan with another? Full spec: docs/HANDOFF.md.
 
 ## Setup
-- Python 3.11 with uv: `uv sync --extra cpu` (or `--extra cu124` on a CUDA GPU), then `uv run pytest -q`.
+- Python 3.12 with uv: `uv sync --extra cpu` (or `--extra cu126` on a CUDA GPU), then `uv run pytest -q`.
 - DINO-WM goes in third_party/dino_wm (git submodule, pinned commit). S3 adds it; see docs/STATUS.md.
 
 ## Rules

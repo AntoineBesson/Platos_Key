@@ -24,3 +24,7 @@ CI installs CPU torch to stay small and fast; the RTX 2060 and rented GPUs use `
 ### 2026-11-30: DINO-WM submodule deferred to S3
 
 S0 could not pin a DINO-WM commit from its environment, so S3 adds the submodule at the commit it reproduces with.
+
+### 2026-11-30: Python 3.12 and the cu126 extra (S1)
+
+Antoine chose to move from Python 3.11 to 3.12 so `canvit-pytorch` (Python >= 3.12, torch >= 2.9) installs in the main environment for the CanViT donor (E1) and canvas builder (E2). PyTorch publishes no cu124 wheels after 2.6, so the GPU extra is now `cu126` (`uv sync --extra cu126`), which still supports the RTX 2060 (sm_75).

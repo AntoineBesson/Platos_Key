@@ -11,7 +11,7 @@ Status: week 1 setup. The research plan is in [docs/HANDOFF.md](docs/HANDOFF.md)
 ## Setup
 
 ```bash
-uv sync --extra cpu      # or: uv sync --extra cu124 on a CUDA machine
+uv sync --extra cpu      # or: uv sync --extra cu126 on a CUDA machine
 uv run pytest -q
 uv run ruff check .
 ```
