@@ -44,3 +44,11 @@ Ridge solves (X~^T X~ + alpha n I) W = X~^T Y~, so one alpha grid works for any 
 ### 2026-11-30: Python 3.12 and the cu126 extra (S1)
 
 Antoine chose to move from Python 3.11 to 3.12 so `canvit-pytorch` (Python >= 3.12, torch >= 2.9) installs in the main environment for the CanViT donor (E1) and canvas builder (E2). PyTorch publishes no cu124 wheels after 2.6, so the GPU extra is now `cu126` (`uv sync --extra cu126`), which still supports the RTX 2060 (sm_75).
+
+### 2026-11-30: DINO-WM pinned at 0a9492f and run from the pkw environment (S3)
+
+`third_party/dino_wm` is pinned at `0a9492f` ("add checkpoints"), the head of DINO-WM `main` and the commit that ships the plan configs for the released checkpoints. DINO-WM's own environment is Python 3.9 with torch 2.3; we run its code unmodified in the pkw environment (Python 3.12, torch 2.14 cu126) through `pkw.wm.dinowm`, so E0 and E1 share one interpreter and the swap hook can call any pkw encoder. Three shims, none inside the submodule: a `d4rl` stub when d4rl is absent (PushT and Wall never use it; PointMaze needs the real mujoco-py), `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` for the pickled checkpoints, and wandb off (`plan.py`'s `main` forces it on, so we call `planning_main` ourselves with the same Hydra config). The planning deps are the `wm` extra (`uv sync --extra cu126 --extra wm`); pymunk is pinned at 6.8.0 like DINO-WM because PushT physics depends on it. numpy is 2.x (canvit needs it); gym 0.23.1 warns about it but PushT and Wall run.
+
+### 2026-11-30: Where the encoder swap happens (S3)
+
+`VWorldModel.encode_obs` resizes the 224 px planner frame to 196 px and calls `wm.encoder`. The swap replaces both: the resize becomes the identity and `wm.encoder` becomes `SwappedEncoder(donor, map)`, which turns the normalized frame back into uint8 RGB (exact), lets the donor do its own preprocessing, applies the map and returns `[B, 196, 384]`. Proprio and action embeddings, the predictor, CEM, MPC and the env stay DINO-WM's. Every frame the planner encodes (start, goal, each MPC re-observation) goes through the donor, so goals are donor-encoded too.
