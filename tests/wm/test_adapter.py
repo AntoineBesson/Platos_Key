@@ -129,14 +129,30 @@ def tiny_vwm():
     d, pe, ae = 24, 4, 4
     enc = TinyDinoWMEncoder(TinyHubDinov2(dim=d))
     wm = VWorldModel(
-        image_size=224, num_hist=3, num_pred=1, encoder=enc,
+        image_size=224,
+        num_hist=3,
+        num_pred=1,
+        encoder=enc,
         proprio_encoder=ProprioceptiveEmbedding(num_frames=1, in_chans=4, emb_dim=pe),
         action_encoder=ProprioceptiveEmbedding(num_frames=1, in_chans=10, emb_dim=ae),
         decoder=None,
-        predictor=ViTPredictor(num_patches=196, num_frames=3, dim=d + pe + ae, depth=1, heads=2,
-                               mlp_dim=16, pool="mean"),
-        proprio_dim=pe, action_dim=ae, concat_dim=1, num_action_repeat=1, num_proprio_repeat=1,
-        train_encoder=False, train_predictor=False, train_decoder=False,
+        predictor=ViTPredictor(
+            num_patches=196,
+            num_frames=3,
+            dim=d + pe + ae,
+            depth=1,
+            heads=2,
+            mlp_dim=16,
+            pool="mean",
+        ),
+        proprio_dim=pe,
+        action_dim=ae,
+        concat_dim=1,
+        num_action_repeat=1,
+        num_proprio_repeat=1,
+        train_encoder=False,
+        train_predictor=False,
+        train_decoder=False,
     )
     vit.generate_mask_matrix = orig_mask
     cfg = type("Cfg", (), {"num_hist": 3, "frameskip": 5})()

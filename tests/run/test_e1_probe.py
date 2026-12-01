@@ -86,3 +86,39 @@ def test_same_encoder_as_donor_keeps_the_probe_and_floors_lose_it(tmp_path):
     assert rows["twin/random_orthogonal"]["retention"] < 0.8
     assert rows["twin/procrustes"]["geo_retrieval_top1"] > 0.9
     assert (tmp_path / "out" / "metrics.json").exists()
+
+
+def _onehot_reference(logits, labels):
+    up = torch.nn.functional.interpolate(
+        logits.float(), size=labels.shape[-2:], mode="bilinear", align_corners=False
+    )
+    pred = up.argmax(1)
+    valid = labels != IGNORE
+    b, C = labels.shape[0], logits.shape[1]
+    p = torch.where(valid, pred, torch.full_like(pred, C)).reshape(b, -1)
+    t = torch.where(valid, labels, torch.full_like(labels, C)).reshape(b, -1)
+    oh_p = torch.nn.functional.one_hot(p, C + 1)[..., :C]
+    oh_t = torch.nn.functional.one_hot(t, C + 1)[..., :C]
+    return (oh_p & oh_t).sum(1), (oh_p | oh_t).sum(1)
+
+
+def test_inter_union_matches_onehot_reference_across_chunks():
+    g = torch.Generator().manual_seed(0)
+    logits = torch.randn(5, 150, 4, 4, generator=g)
+    labels = torch.randint(-1, 150, (5, 16, 16), generator=g)
+    labels[labels < 0] = IGNORE
+    ref_i, ref_u = _onehot_reference(logits, labels)
+    i, u, c, n = inter_union(logits, labels, chunk=2)
+    assert torch.equal(i, ref_i) and torch.equal(u, ref_u)
+    assert torch.equal(n, (labels != IGNORE).reshape(5, -1).sum(1))
+    assert torch.equal(c, i.sum(1))
+
+
+def test_patch_labels_chunks_agree_and_stay_small():
+    g = torch.Generator().manual_seed(1)
+    lab = torch.randint(-1, 150, (7, 32, 32), generator=g)
+    lab[lab < 0] = IGNORE
+    assert torch.equal(patch_labels(lab, 4, chunk=2), patch_labels(lab, 4, chunk=100))
+    # 200 ADE-sized images: the old one-hot needed ~63 GB here
+    big = torch.zeros(200, 512, 512, dtype=torch.long)
+    assert patch_labels(big, 32).shape == (200, 32, 32)

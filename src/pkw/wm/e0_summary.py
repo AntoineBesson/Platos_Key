@@ -38,8 +38,11 @@ def collect(root: Path) -> dict:
             succ += [1.0] * d["n_successes"] + [0.0] * (d["n_episodes"] - d["n_successes"])
         ci = bootstrap_ci(succ)
         out[f"{task}/{planner}"] = {
-            "success_rate": ci["mean"], "ci95": [ci["lo"], ci["hi"]], "n_episodes": ci["n"],
-            "n_successes": int(sum(succ)), "paper": PAPER[task].get(planner),
+            "success_rate": ci["mean"],
+            "ci95": [ci["lo"], ci["hi"]],
+            "n_episodes": ci["n"],
+            "n_successes": int(sum(succ)),
+            "paper": PAPER[task].get(planner),
             "seeds": [d["seed"] for d in ds],
             "max_iter": sorted({str(d["max_iter"]) for d in ds}),
             "gpu_seconds": sum(d["seconds_total"] for d in ds),
@@ -60,9 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     res = collect(Path(a.root))
     for k, v in res.items():
         lo, hi = v["ci95"]
-        print(f"{k:22s} {v['n_successes']:3d}/{v['n_episodes']:<3d} = {v['success_rate']:.2f} "
-              f"[{lo:.2f}, {hi:.2f}]  paper {v['paper']}  {v['seconds_per_episode']:.0f} s/ep  "
-              f"max_iter {v['max_iter']}  {v['gpus']}")
+        print(
+            f"{k:22s} {v['n_successes']:3d}/{v['n_episodes']:<3d} = {v['success_rate']:.2f} "
+            f"[{lo:.2f}, {hi:.2f}]  paper {v['paper']}  {v['seconds_per_episode']:.0f} s/ep  "
+            f"max_iter {v['max_iter']}  {v['gpus']}"
+        )
     if a.out:
         Path(a.out).write_text(json.dumps(res, indent=2))
     return 0

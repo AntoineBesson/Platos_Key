@@ -79,7 +79,7 @@ One block per session. Each session updates its own block at the end of every ru
   - H1 not met by rotation. Ridge is partial: dinov3 ridge retention 0.90 on Wall (0.54 vs 0.60, 50 episodes) and 0.44 on PushT (0.38 vs 0.86, 50 episodes). PointMaze is uninformative (shuffled floor 0.90 with dinov3, 20 episodes).
   - RQ2: retrieval top-1 and val residual track planning success (|Spearman| 0.75 to 1.00, 8 configs per task); CKA and mKNN do not.
   - H3: the swapped / native MSE ratio falls with horizon on PushT and Wall, so swap error does not compound; the loss sits at the encoder interface.
-- GPU hours so far: smoke 0.8, week-3 44.9.
+- GPU hours so far: smoke 0.8, week-3 44.9, e1_probe 0.05 (job 1131718 crashed: per-pixel one-hot in `patch_labels`, 317 GB; fixed with chunked bincount, rerun needs a go).
 - Blocked: nothing in code. Cluster runs wait for Antoine's go.
 - Next:
   1. Done: week-3 phases.

@@ -147,7 +147,10 @@ class GridMatcher:
             log.warning(
                 "%s: native grid %dx%d differs from recipient grid %dx%d; "
                 "bilinearly resizing tokens",
-                self.model_id, h, w, *self.target,
+                self.model_id,
+                h,
+                w,
+                *self.target,
             )
             self._warned = True
         g = grid.permute(0, 3, 1, 2)

@@ -101,18 +101,29 @@ def split_ids(n_train: int, n_fit: int, n_val: int, seed: int) -> tuple[list[int
     return sorted(ids[:n_fit]), sorted(ids[n_fit : n_fit + n_val])
 
 
-def patch_labels(labels: Tensor, grid: int, min_frac: float = 0.5) -> Tensor:
-    """Majority label per patch [B, S, S] -> [B, g, g]; IGNORE if < min_frac pixels labeled."""
+def patch_labels(labels: Tensor, grid: int, min_frac: float = 0.5, chunk: int = 64) -> Tensor:
+    """Majority label per patch [B, S, S] -> [B, g, g]; IGNORE if < min_frac pixels labeled.
+
+    Counts with one bincount per chunk of images: memory is O(chunk * g * g * C), not
+    O(B * S * S * C) as a one-hot over pixels would be (317 GB on 1,000 ADE20K images)."""
     b, s, _ = labels.shape
     p = s // grid
-    blocks = (
-        labels.reshape(b, grid, p, grid, p).permute(0, 1, 3, 2, 4).reshape(b, grid, grid, p * p)
-    )
-    onehot = F.one_hot((blocks + 1).clamp_min(0), N_CLASSES + 1).sum(3)  # col 0 = ignore
-    counts = onehot[..., 1:]
-    lab = counts.argmax(-1)
-    labeled = counts.sum(-1).float() / (p * p)
-    return torch.where(labeled >= min_frac, lab, torch.full_like(lab, IGNORE))
+    out = []
+    for i in range(0, b, chunk):
+        lb = labels[i : i + chunk]
+        n = lb.shape[0]
+        blocks = (
+            lb.reshape(n, grid, p, grid, p).permute(0, 1, 3, 2, 4).reshape(n * grid * grid, p * p)
+        )
+        cls = (blocks + 1).clamp_min(0)  # 0 = ignore
+        patch = torch.arange(n * grid * grid).unsqueeze(1)
+        counts = torch.bincount(
+            (patch * (N_CLASSES + 1) + cls).reshape(-1), minlength=n * grid * grid * (N_CLASSES + 1)
+        ).reshape(n, grid, grid, N_CLASSES + 1)[..., 1:]
+        lab = counts.argmax(-1)
+        labeled = counts.sum(-1).float() / (p * p)
+        out.append(torch.where(labeled >= min_frac, lab, torch.full_like(lab, IGNORE)))
+    return torch.cat(out)
 
 
 # -- probe -----------------------------------------------------------------------------------
@@ -157,27 +168,41 @@ def probe_logits(head, tokens: Tensor) -> Tensor:
     return head(x).permute(0, 3, 1, 2)
 
 
+def _class_counts(cls: Tensor, img: Tensor, n: int) -> Tensor:
+    """Pixel count per (image, class) -> [n, N_CLASSES]."""
+    return torch.bincount(img * N_CLASSES + cls, minlength=n * N_CLASSES).reshape(n, N_CLASSES)
+
+
 @torch.no_grad()
-def inter_union(logits: Tensor, labels: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+def inter_union(
+    logits: Tensor, labels: Tensor, chunk: int = 8
+) -> tuple[Tensor, Tensor, Tensor, Tensor]:
     """Per image and class: intersection, union [B, C]; correct and labeled pixels [B].
-    Logits [B, C, g, g] are upsampled bilinearly to the label size."""
-    up = F.interpolate(logits.float(), size=labels.shape[-2:], mode="bilinear", align_corners=False)
-    pred = up.argmax(1).cpu()
+    Logits [B, C, g, g] are upsampled bilinearly to the label size, `chunk` images at a
+    time, and counted with bincount (no per-pixel one-hot)."""
     labels = labels.cpu()
-    valid = labels != IGNORE
     b = labels.shape[0]
-    p = torch.where(valid, pred, torch.full_like(pred, N_CLASSES)).reshape(b, -1)
-    t = torch.where(valid, labels, torch.full_like(labels, N_CLASSES)).reshape(b, -1)
-    oh_p = F.one_hot(p, N_CLASSES + 1)[..., :N_CLASSES]
-    oh_t = F.one_hot(t, N_CLASSES + 1)[..., :N_CLASSES]
-    inter = (oh_p & oh_t).sum(1)
-    union = (oh_p | oh_t).sum(1)
-    return (
-        inter,
-        union,
-        (valid & (pred == labels)).reshape(b, -1).sum(1),
-        valid.reshape(b, -1).sum(1),
-    )
+    inter, union, correct, labeled = [], [], [], []
+    for i in range(0, b, chunk):
+        lb = labels[i : i + chunk]
+        n = lb.shape[0]
+        up = F.interpolate(
+            logits[i : i + chunk].float(), size=lb.shape[-2:], mode="bilinear", align_corners=False
+        )
+        pred = up.argmax(1).cpu()
+        valid = lb != IGNORE
+        img = torch.arange(n).view(n, 1, 1).expand_as(lb)
+        pv, tv, iv = pred[valid], lb[valid], img[valid]
+        hit = pv == tv
+
+        i_c = _class_counts(tv[hit], iv[hit], n)
+        p_c = _class_counts(pv, iv, n)
+        t_c = _class_counts(tv, iv, n)
+        inter.append(i_c)
+        union.append(p_c + t_c - i_c)
+        correct.append(torch.bincount(iv[hit], minlength=n))
+        labeled.append(torch.bincount(iv, minlength=n))
+    return torch.cat(inter), torch.cat(union), torch.cat(correct), torch.cat(labeled)
 
 
 def miou(inter: Tensor, union: Tensor) -> float:

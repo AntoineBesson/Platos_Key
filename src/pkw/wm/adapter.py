@@ -189,17 +189,25 @@ class DinoWM:
 
         x = frames.to(self.device).float() / 255.0
         x = transforms.Compose(
-            [transforms.Resize(224), transforms.CenterCrop(224),
-             transforms.Normalize([0.5] * 3, [0.5] * 3)]
+            [
+                transforms.Resize(224),
+                transforms.CenterCrop(224),
+                transforms.Normalize([0.5] * 3, [0.5] * 3),
+            ]
         )(x)
         z = self.wm.encoder(self.wm.encoder_transform(x))  # [B, 196, 384]
         h, w = RECIPIENT_GRID
-        return TokenGrid(tokens=rearrange(z, "b (h w) d -> b h w d", h=h, w=w).float(),
-                         cls=None, model_id=self.wm.encoder.name, layer=-1)
+        return TokenGrid(
+            tokens=rearrange(z, "b (h w) d -> b h w d", h=h, w=w).float(),
+            cls=None,
+            model_id=self.wm.encoder.name,
+            layer=-1,
+        )
 
     @torch.no_grad()
-    def rollout(self, z0: TokenGrid, actions: Tensor, proprio0: Tensor | None = None
-                ) -> list[TokenGrid]:
+    def rollout(
+        self, z0: TokenGrid, actions: Tensor, proprio0: Tensor | None = None
+    ) -> list[TokenGrid]:
         """Open-loop prediction with ``VWorldModel.rollout``, starting from visual tokens ``z0``.
 
         z0: [B, 14, 14, 384], one start frame (already mapped, for a swap).
@@ -212,14 +220,18 @@ class DinoWM:
             raise ValueError("DINO-WM conditions on proprio: pass proprio0 [B, P]")
         b = z0.tokens.shape[0]
         fixed = _FixedTokens(rearrange(z0.tokens.to(self.device).float(), "b h w d -> b (h w) d"))
-        obs0 = {"visual": torch.zeros(b, 1, 3, 1, 1, device=self.device),
-                "proprio": proprio0.to(self.device).float().unsqueeze(1)}
+        obs0 = {
+            "visual": torch.zeros(b, 1, 3, 1, 1, device=self.device),
+            "proprio": proprio0.to(self.device).float().unsqueeze(1),
+        }
         with swap_encoder(self.wm, fixed):
             z_obses, _ = self.wm.rollout(obs0, actions.to(self.device).float())
         h, w = RECIPIENT_GRID
         vis = rearrange(z_obses["visual"], "b t (h w) d -> b t h w d", h=h, w=w).float()
-        return [TokenGrid(tokens=vis[:, t], cls=None, model_id=z0.model_id, layer=z0.layer)
-                for t in range(vis.shape[1])]
+        return [
+            TokenGrid(tokens=vis[:, t], cls=None, model_id=z0.model_id, layer=z0.layer)
+            for t in range(vis.shape[1])
+        ]
 
     def plan(self, z0: TokenGrid | None, z_goal: TokenGrid | None, cfg: dict) -> dict:
         """Closed-loop planning through DINO-WM's own ``planning_main``, encoder optionally swapped.
@@ -232,5 +244,9 @@ class DinoWM:
         """
         from pkw.wm.dinowm import run_plan
 
-        return run_plan(cfg["config_name"], list(cfg.get("overrides", [])), cfg["out_dir"],
-                        encoder=cfg.get("encoder"))
+        return run_plan(
+            cfg["config_name"],
+            list(cfg.get("overrides", [])),
+            cfg["out_dir"],
+            encoder=cfg.get("encoder"),
+        )
