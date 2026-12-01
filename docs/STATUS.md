@@ -78,8 +78,10 @@ One block per session. Each session updates its own block at the end of every ru
 - Blocked: nothing in code. Cluster runs wait for Antoine's go.
 - Next:
   1. With Antoine's go: the week3 phases (`e1_rollout --phase week3`, `e1_plan --phase week3 week3_floors`). The smoke runs share keys with week3 jobs, so they are not rerun. Log runs in docs/EXPERIMENTS.md.
-  2. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
-  3. After S4 merges: `e2_glimpse` pilot.
+  2. `e1_probe` (segmentation stitching on ADE20K, `scripts/cluster/e1_probe.sh`, about 1 GPU hour plus a 0.9 GB download): after the week-3 block, with Antoine's go.
+  3. Note for S6 (report): Antoine wants the report to state the difference between function (world model, planning: dynamics, compounding error, action ranking) and geometry (retrieval, mKNN, CKA, segmentation); see DECISIONS 2026-12-01. Put e1_probe retention next to e1_plan retention for the same maps.
+  4. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
+  5. After S4 merges: `e2_glimpse` pilot.
 
 ## S6 Report
 
