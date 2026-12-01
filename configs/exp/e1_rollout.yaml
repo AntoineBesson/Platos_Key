@@ -1,0 +1,29 @@
+# E1 run 1: open-loop rollouts from a swapped start on DINO-WM's held-out trajectories.
+# Job fields must match pkw.run.e1_rollout's job dict exactly (the key decides "already run").
+exp: e1_rollout
+partition: P100
+group_by: [task, donor, layer]   # one array task per (task, donor, layer): load once, all maps
+defaults: {layer: -1, n_windows: 200, horizon: 10, n_candidates: 16, seed: 0}
+phases:
+  - name: smoke                  # first job on the cluster; same key as a week3 job
+    grid:
+      task: [pusht]
+      donor: [dinov3]
+      map: [procrustes, random_orthogonal]
+  - name: week3                  # handoff week 3: 2 donors, rotation vs ridge vs floors
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [dinov3, siglip2]
+      map: [procrustes, ridge, random_orthogonal, shuffled_procrustes]
+  - name: all_maps               # weeks 4 and 7: every donor and map type, final layer
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [dinov3, siglip2, vjepa2, canvit]
+      map: [procrustes, pca_procrustes, ridge, learned_linear, mlp, random_orthogonal,
+            shuffled_procrustes]
+  - name: layers                 # week 7: every second block from the middle (ViT-B: 12 blocks)
+    grid:
+      task: [pusht]
+      donor: [dinov3, siglip2]
+      layer: [6, 8, 10]
+      map: [procrustes, ridge]

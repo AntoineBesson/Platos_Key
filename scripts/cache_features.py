@@ -15,6 +15,14 @@ encoder, so all donors and the recipient see the same frames.
 
 Each run also writes results/cache/{run_id}/config.yaml and metrics.json (rule 5).
 
+``--source dinowm`` (S5) reads frames through DINO-WM's own dataset loader instead, from the
+trajectories the world model was *trained* on: for Wall and PointMaze, whose datasets are one
+folder that DINO-WM splits 90/10 with seed 42 (``pkw.run.data``), this keeps the held-out 10%
+out of the fit and val splits. Episode ids are then positions in DINO-WM's train subset.
+``--data-dir`` is DATASET_DIR itself and ``--ckpt-dir`` the checkpoint's outputs/<model> folder:
+    uv run python scripts/cache_features.py --source dinowm --env wall \
+        --data-dir $DATASET_DIR --ckpt-dir $CKPT/outputs/wall_single --split fit ...
+
 Example (GPU machine, PushT, DINO-WM dataset in $DATASET_DIR):
     uv run python scripts/cache_features.py --env pusht \
         --data-dir $DATASET_DIR/pusht_noise --split fit \
@@ -237,6 +245,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--env", default="pusht")
     p.add_argument("--data-dir", type=Path, required=True,
                    help="DINO-WM dataset dir, e.g. $DATASET_DIR/pusht_noise (uses its train/)")
+    p.add_argument("--source", choices=["video", "dinowm"], default="video",
+                   help="video: {data-dir}/train mp4s (PushT); dinowm: DINO-WM's train subset")
+    p.add_argument("--ckpt-dir", type=Path, default=None,
+                   help="--source dinowm: checkpoint folder holding hydra.yaml")
     p.add_argument("--split", choices=["fit", "val"], default="fit")
     p.add_argument("--encoders", nargs="+", default=["dinov2"])
     p.add_argument("--layers", nargs="+", default=["final"], help="final | mid | ints")
@@ -256,7 +268,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     from pkw.encoders import build_encoder, recipient_grid
 
     torch.manual_seed(a.seed)
-    source = DinoWMVideoFrames(a.data_dir / "train")
+    if a.source == "dinowm":
+        if a.ckpt_dir is None:
+            p.error("--source dinowm needs --ckpt-dir")
+        from pkw.run.data import DinoWMTrajectories
+
+        source = DinoWMTrajectories(a.ckpt_dir, a.data_dir, part="train")
+    else:
+        source = DinoWMVideoFrames(a.data_dir / "train")
     split_path = a.out / "splits" / f"{a.env}_seed{a.seed}.json"
     split = load_or_make_split(
         split_path, source.seq_lengths, seed=a.seed, stride=a.stride,

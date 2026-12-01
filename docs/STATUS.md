@@ -62,7 +62,22 @@ One block per session. Each session updates its own block at the end of every ru
 
 ## S5 Runs
 
-- Not started. Starts after S1, S2 and S3 merge.
+- Done (1 Dec 2026, CPU only, 0 GPU hours), `src/pkw/run/`, `configs/exp/`, `scripts/`:
+  - `maps.py`: fit on the fit split, pick hyperparameters on val (ridge alpha, PCA k by val relative residual; learned maps log val residual per epoch), save to `results/maps/{env}/{donor}_L{layer}_{map}.pt` with the val geometry of the pair (retrieval top-1 with gallery size, mKNN k = 10, linear CKA, val residual) for the RQ2 scatter. Floors: `random_orthogonal`, `shuffled_procrustes` with whole frames shuffled.
+  - `e1_rollout.py`: open-loop rollouts on DINO-WM's own held-out trajectories, `num_hist` history frames, horizon up to 10 world-model steps, native vs swapped start; cosine and MSE to the native encoding of the true future frame per horizon, paired MSE ratio per horizon with intervals (H3), start error, and the action-ranking metric over 16 candidate action sequences per window (true sequence plus noisy ones), swapped vs native goal cost.
+  - `e1_plan.py`: DINO-WM planning with `SwappedEncoder`, E0's plan configs and seeds (99 to 108), open-loop CEM by default, MPC capped at 5 rounds as an option.
+  - `e2_glimpse.py`: plans from S4's `build_canvas_encoder(order, t)` through the E1 CanViT map, logs mean `pixels_seen` and `coverage`. Fresh canvas per encoded image only (see Next).
+  - `prep.py` and `data.py`: missing caches (fit and val) and map fits per env. Wall and PointMaze frames come through DINO-WM's own loader (`scripts/cache_features.py --source dinowm`), so DINO-WM's held-out 10% (random split, seed 42) never enters fit or val. PushT keeps the mp4 source of the existing cache.
+  - `sweep.py`: expands `configs/exp/{exp}.yaml` phases, skips configs already run on test, prints jobs and a GPU-hour estimate from the E0 timings, writes a Slurm array (`scripts/cluster/sweep.sh`, prep array first, job array `afterok` on it), and submits only after a yes on a terminal or `--yes`.
+  - `summary.py`: `python -m pkw.run.summary {e1_plan,e1_rollout,e2_glimpse}` writes `results/{exp}/summary.csv` and `.json` (pooled success with 95% bootstrap intervals over episodes, retention vs E0 native, paired over seeds; RQ2 Spearman of each geometry score vs retention) and a quick-look PNG.
+  - Guard for rule 4: every runner refuses to rerun a config whose key already has results, unless `--force`.
+  - Tests (`tests/run/`, tiny real `VWorldModel` from the submodule, synthetic caches with known maps): 29 pass. Full suite 141 passed, 6 skipped.
+- Estimates (P100 hours, from E0 times; printed by `python -m pkw.run.sweep <exp> --phase <p>`): e1_plan smoke 0.5; e1_plan week3 + week3_floors 35 (840 episodes, about 9 h of wall time at 4 parallel jobs); e1_rollout week3 2.0; e2_glimpse pilot 6.5. Not submitted: Antoine approves every cluster submission.
+- Blocked: nothing in code. Cluster runs wait for Antoine's go.
+- Next:
+  1. With Antoine's go, on the cluster: `python -m pkw.run.sweep e1_plan --phase smoke --submit` and `... e1_rollout --phase smoke --submit`, check the outputs, then the week3 phases. Log runs in docs/EXPERIMENTS.md and replace the estimate constants in `sweep.py` (`ROLLOUT_S_PER_MAP`, `PER_PLAN_JOB_S`) with measured times.
+  2. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
+  3. After S4 merges: `e2_glimpse` pilot.
 
 ## S6 Report
 

@@ -44,3 +44,20 @@ real checkpoint. Results land in `~/pkw/results/e0/<run_id>/`; copy `metrics.jso
 
 PointMaze needs mujoco-py with MuJoCo 2.1 binaries, which the nodes (AlmaLinux 10, no GL
 headers, no libOSMesa) do not have yet; see `docs/STATUS.md` (S3).
+
+## Sweeps (S5)
+
+Always ask Antoine before submitting: they may have their own jobs on the cluster.
+
+```bash
+cd ~/pkw && git pull --ff-only
+uv run --no-sync python -m pkw.run.sweep e1_plan --phase smoke          # jobs + GPU-hour estimate
+uv run --no-sync python -m pkw.run.sweep e1_plan --phase smoke --write  # + array files, sbatch lines
+uv run --no-sync python -m pkw.run.sweep e1_plan --phase smoke --submit --max-parallel 2  # asks y/N
+```
+
+`--write` puts `jobs.jsonl`, `preps.jsonl` and `plan.txt` in `results/sweeps/<exp>_<phases>_<time>/`
+and prints the two `sbatch` lines: a prep array (missing caches and map fits, one task per env)
+and the job array with `--dependency=afterok` on it, throttled to `--max-parallel` running tasks
+(`%N`). Each array task runs `scripts/cluster/sweep.sh`. Finished configs are skipped on the next
+launch. Pool results with `python -m pkw.run.summary <exp>`.
