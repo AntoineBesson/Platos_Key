@@ -41,10 +41,14 @@ SECONDS = {
     ("point_maze", "mpc_cem"): (102, "P100"),
 }
 MPC_MAX_ROUNDS = 5
-DONOR_FACTOR = {"dinov2": 1.0, "dinov3": 1.03, "siglip2": 1.03, "vjepa2": 1.08, "canvit": 1.05}
+# Per-episode slowdown of a swapped encoder vs native. dinov3 measured in the E1 smoke
+# (1 Dec 2026, P100, PushT CEM: 276 s vs 196 s native); siglip2 and canvit (ViT-B) assumed equal;
+# vjepa2 (ViT-L, 2-frame clip) scaled up as a guess until measured.
+DONOR_FACTOR = {"dinov2": 1.0, "dinov3": 1.41, "siglip2": 1.41, "vjepa2": 1.8, "canvit": 1.45}
 STARTUP_S = 180  # per array task: env sync, donor weights, first CUDA kernels
 PER_PLAN_JOB_S = 45  # per planning job: DINO-WM reloads its checkpoint and builds the envs
-ROLLOUT_S_PER_MAP = 150  # e1_rollout: 200 windows, 16 candidates, H = 10 (estimate, not measured)
+ROLLOUT_S_PER_MAP = 420  # e1_rollout: 200 windows, 16 candidates, H = 10; smoke: 2 maps in 20.5 min
+# including start-up (dinov3, P100), so ~7 min per map after DONOR_FACTOR
 CACHE_S_PER_FRAME = 0.03  # 5,000 frames in about 2.5 min per encoder on a P100 (S3 cache run)
 FIT_S = {"learned_linear": 120, "mlp": 240}  # GPU training on ~1M tokens; closed forms ~10 s
 
@@ -63,7 +67,7 @@ def plan_episode_seconds(job: dict) -> tuple[float, float]:
 
 def job_seconds(job: dict) -> tuple[float, float]:
     if job["exp"] == "e1_rollout":
-        s = ROLLOUT_S_PER_MAP * DONOR_FACTOR.get(job["donor"], 1.05)
+        s = ROLLOUT_S_PER_MAP * DONOR_FACTOR.get(job["donor"], 1.45) / 1.41
         return s, s
     lo, hi = plan_episode_seconds(job)
     n = int(job["n_evals"])

@@ -73,9 +73,10 @@ One block per session. Each session updates its own block at the end of every ru
   - Guard for rule 4: every runner refuses to rerun a config whose key already has results, unless `--force`.
   - Tests (`tests/run/`, tiny real `VWorldModel` from the submodule, synthetic caches with known maps): 29 pass. Full suite 141 passed, 6 skipped.
 - Estimates (P100 hours, from E0 times; printed by `python -m pkw.run.sweep <exp> --phase <p>`): e1_plan smoke 0.5; e1_plan week3 + week3_floors 35 (840 episodes, about 9 h of wall time at 4 parallel jobs); e1_rollout week3 2.0; e2_glimpse pilot 6.5. Not submitted: Antoine approves every cluster submission.
+- Smoke on the cluster (1 Dec 2026, Antoine's go, 0.8 GPU h, P100): prep, `e1_plan` and `e1_rollout` smoke all ran end to end on the real checkpoint (docs/EXPERIMENTS.md). Measured: a dinov3 swap plans at 276 s per PushT CEM episode vs 196 s native, and a rollout map takes about 7 to 10 min; `sweep.py` constants updated. Revised estimates: e1_plan week3 33 GPU h, week3_floors 14, e1_rollout week3 4 (about 51 GPU h, 13 h of wall time at 4 parallel jobs).
 - Blocked: nothing in code. Cluster runs wait for Antoine's go.
 - Next:
-  1. With Antoine's go, on the cluster: `python -m pkw.run.sweep e1_plan --phase smoke --submit` and `... e1_rollout --phase smoke --submit`, check the outputs, then the week3 phases. Log runs in docs/EXPERIMENTS.md and replace the estimate constants in `sweep.py` (`ROLLOUT_S_PER_MAP`, `PER_PLAN_JOB_S`) with measured times.
+  1. With Antoine's go: the week3 phases (`e1_rollout --phase week3`, `e1_plan --phase week3 week3_floors`). The smoke runs share keys with week3 jobs, so they are not rerun. Log runs in docs/EXPERIMENTS.md.
   2. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
   3. After S4 merges: `e2_glimpse` pilot.
 
