@@ -44,16 +44,17 @@ One block per session. Each session updates its own block at the end of every ru
 - Done (30 Nov 2026, branch `feat/wm`):
   - `third_party/dino_wm` submodule pinned at `0a9492f` (DINO-WM `main`, the commit with the plan configs for the released checkpoints).
   - `uv.lock` committed. New `wm` extra with DINO-WM's planning deps (gym 0.23.1, pymunk 6.8.0, hydra, decord, ...): `uv sync --extra cu126 --extra wm`.
-  - `src/pkw/wm/`: `dinowm.py` runs DINO-WM's own `planning_main` from the pkw env with three shims and no edit to the submodule (docs/DECISIONS.md); `adapter.py` has `DinoWM` (`WorldModel`: `encode_native`, `rollout`, `plan`), `SwappedEncoder(donor, map)`, `IdentityMap` and `swap_encoder`; `e0.py` is the E0 entry point; `check_identity.py` checks the identity swap on the real checkpoint.
+  - `src/pkw/wm/`: `dinowm.py` runs DINO-WM's own `planning_main` from the pkw env with four shims and no edit to the submodule (docs/DECISIONS.md); `adapter.py` has `DinoWM` (`WorldModel`: `encode_native`, `rollout`, `plan`), `SwappedEncoder(donor, map)`, `IdentityMap` and `swap_encoder`; `e0.py` is the E0 entry point; `check_identity.py` checks the identity swap on the real checkpoint.
   - `configs/recipient.yaml` filled from the three checkpoints: `dinov2_vits14`, `x_norm_patchtokens`, 384 dims, 224 px frames resized to 196 px, 14 x 14 grid, mean/std 0.5, patch tokens only. S1's reading is confirmed.
-  - Tests (`tests/wm/`, CPU, tiny modules, the real `VWorldModel` from the submodule): identity swap equals the native latents and the native rollout within 1e-5. Full suite: 110 passed, 6 skipped.
+  - Tests (`tests/wm/`, CPU, tiny modules, the real `VWorldModel` from the submodule): identity swap equals the native latents and the native rollout within 1e-5. Full suite: 112 passed, 6 skipped.
   - Cluster: everything runs on Antoine's Slurm cluster (docs/cluster.md), data and checkpoints are in `~/pkw_data`.
-- E0 results: see docs/EXPERIMENTS.md.
-- Blocked:
-  - PointMaze: needs mujoco-py with MuJoCo 2.1. The nodes (AlmaLinux 10) have libEGL and libGL but no GL headers, no libOSMesa and no libOpenGL, so mujoco-py does not build as is. Options: build it with the EGL path plus downloaded headers, or run PointMaze in a container if the cluster offers one.
-  - DINOv3 weights: Antoine accepts the license on Hugging Face and runs `hf auth login` once on the gateway.
-- Note for S2: on the GPU node, 4 tests in `tests/test_align.py` (learned linear, MLP) fail with a RuntimeError; they pass on CPU. Details in the weights job log.
-- GPU hours: see docs/EXPERIMENTS.md.
+- E0 reproduced (docs/EXPERIMENTS.md, 50 episodes each, 95% intervals): PushT open-loop CEM 0.86 [0.76, 0.94] (paper 0.86), PushT MPC 0.93 [0.82, 1.00] on 40 of 50 episodes so far (paper 0.90; last 10 rerunning), Wall MPC 0.96 (0.96), Wall CEM 0.60 [0.46, 0.74] (0.74), PointMaze MPC 1.00 (0.98), PointMaze CEM 0.98 (0.80). All within 10 points except Wall open-loop (14 under, interval reaches the paper), so the E0 kill rule does not fire. Time per episode: PushT 196 s (CEM, P100) and 281 s (MPC, RTX 3090); Wall 66 to 76 s; PointMaze about 110 s (P100).
+- Done for S1 on the cluster: `PKW_WEIGHTS=1 pytest tests/encoders/test_weights.py` 6 passed (DINOv2 matches DINO-WM within 1e-3; DINOv3, SigLIP 2, V-JEPA 2, CanViT dims and grid). PushT fit-split cache for all five encoders, final layer, 5,000 frames (`~/pkw/cache` on the cluster, 7.5 GB).
+- PointMaze: mujoco-py 2.1 is built in user space on the cluster (`scripts/cluster/setup_mujoco.sh`, `--extra maze`); rerun it after any env sync.
+- Note for S1: CanViT fails with `--dtype fp16` (`vpe` frequencies stay fp32); the cache was built with `--dtype fp32` compute and fp16 storage.
+- Note for S2: on GPU, `tests/test_align.py::test_learned_linear_converges_to_known_map` fails with a cuda/cpu device mismatch at `src/pkw/metrics/geometry.py:87`; it passes on CPU.
+- Next (S5, E1): `SwappedEncoder(build_encoder(donor), latent_map)` passed as `encoder=` to `pkw.wm.dinowm.run_plan` (or `DinoWM.plan`) plans with a donor; `DinoWM.rollout` gives open-loop latents from a mapped start.
+- GPU hours: about 11 (E0 10.9 on P100 and RTX 3090, caches 0.2, tests and failed tries the rest).
 
 ## S4 Active vision
 
