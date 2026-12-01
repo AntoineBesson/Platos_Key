@@ -34,11 +34,13 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import pickle
 import random
 import subprocess
 import sys
 import time
+import uuid
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -160,7 +162,9 @@ def cache_split(
 ) -> dict[int, Path]:
     """Encode frames and write one safetensors file per layer. Returns {layer: path}."""
     n = len(frame_ids)
-    tmp_dir = Path(out_root) / ".tmp"
+    # One private temp folder per call: concurrent jobs (several envs cached at once by
+    # pkw.run.prep) must never share a memmap file, or one truncates it under the other (SIGBUS).
+    tmp_dir = Path(out_root) / ".tmp" / f"{env}_{split}_{os.getpid()}_{uuid.uuid4().hex[:8]}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     tok_buf: dict[int, np.memmap] = {}
     cls_buf: dict[int, np.ndarray] = {}
@@ -221,10 +225,11 @@ def cache_split(
         except OSError:  # Windows keeps mapped files open until garbage collection
             log.warning("could not remove temp file %s", mm_path)
         paths[L] = path
-    try:
-        tmp_dir.rmdir()
-    except OSError:
-        pass
+    for d in (tmp_dir, tmp_dir.parent):  # the shared parent only if no other job uses it
+        try:
+            d.rmdir()
+        except OSError:
+            pass
     return paths
 
 
