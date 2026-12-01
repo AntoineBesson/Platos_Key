@@ -1379,6 +1379,7 @@ source = { editable = "." }
 dependencies = [
     { name = "av" },
     { name = "canvit-pytorch" },
+    { name = "einops" },
     { name = "numpy" },
     { name = "pyyaml" },
     { name = "safetensors" },
@@ -1439,6 +1440,7 @@ requires-dist = [
     { name = "canvit-pytorch", specifier = ">=0.2.1,<0.3" },
     { name = "cython", marker = "extra == 'maze'", specifier = "<3" },
     { name = "decord", marker = "extra == 'wm'", specifier = "==0.6.0" },
+    { name = "einops", specifier = ">=0.4" },
     { name = "einops", marker = "extra == 'wm'", specifier = ">=0.4" },
     { name = "gym", marker = "extra == 'wm'", specifier = "==0.23.1" },
     { name = "hydra-core", marker = "extra == 'wm'", specifier = ">=1.2" },

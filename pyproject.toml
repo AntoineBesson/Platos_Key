@@ -14,6 +14,8 @@ dependencies = [
     "av>=12",
     # CanViT-B donor (S1) and canvas builder (S4); needs Python >= 3.12 and torch >= 2.9.
     "canvit-pytorch>=0.2.1,<0.3",
+    # S3: pkw.wm reshapes tokens with einops, as DINO-WM does.
+    "einops>=0.4",
 ]
 
 [project.optional-dependencies]
