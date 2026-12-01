@@ -1,9 +1,17 @@
-# Frozen recipient spec. Filled by S3 from the DINO-WM checkpoint config during E0.
-# Do not use any field until S3 replaces every TODO.
-model_id: TODO        # e.g. dinov2_vits14, read from checkpoint
-feature_dim: TODO
-input_resolution: TODO
+# Frozen recipient spec, read by S3 (E0, 30 Nov 2026) from the released DINO-WM checkpoints'
+# hydra.yaml (pusht, wall_single, point_maze: same encoder block in all three) and from the code
+# of third_party/dino_wm at the pinned commit (models/dino.py, models/visual_world_model.py,
+# datasets/img_transforms.py). Checked against the loaded PushT checkpoint by
+# `python -m pkw.wm.check_identity` (results/e0/identity_pusht.json).
+model_id: dinov2_vits14          # encoder.name; torch.hub facebookresearch/dinov2, no registers
+feature_key: x_norm_patchtokens  # patch tokens after the final norm
+feature_dim: 384
+dataset_img_size: 224            # frames / 255, Resize(224), CenterCrop(224)
+input_resolution: 196            # then Resize((224 // 16) * 14) = 196 px before the encoder
 patch_size: 14
-patch_grid: TODO      # [H, W]
-tokens_consumed: TODO # patch tokens only? cls? registers?
-normalization: TODO
+patch_grid: [14, 14]             # 196 tokens per frame
+tokens_consumed: patch           # patch tokens only: no CLS, no registers
+normalization: {mean: [0.5, 0.5, 0.5], std: [0.5, 0.5, 0.5]}  # not ImageNet stats
+encoder_frozen: true             # train_encoder: false in every checkpoint
+# What the predictor sees beyond the visual tokens (the swap never touches these):
+predictor_input: "visual tokens (384) concatenated per patch with a 10-dim proprio embedding and a 10-dim action embedding (concat_dim 1), 3 history frames for PushT and PointMaze, 1 for Wall, frameskip 5"

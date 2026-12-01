@@ -14,12 +14,42 @@ dependencies = [
     "av>=12",
     # CanViT-B donor (S1) and canvas builder (S4); needs Python >= 3.12 and torch >= 2.9.
     "canvit-pytorch>=0.2.1,<0.3",
+    # S3: pkw.wm reshapes tokens with einops, as DINO-WM does.
+    "einops>=0.4",
 ]
 
 [project.optional-dependencies]
 # Pick exactly one: `uv sync --extra cpu` (CI, laptops) or `uv sync --extra cu126` (RTX 2060, rented GPU).
 cpu = ["torch>=2.9", "torchvision>=0.24"]
 cu126 = ["torch>=2.9", "torchvision>=0.24"]
+# S3: what DINO-WM (third_party/dino_wm) needs to load its checkpoints and plan in PushT and Wall.
+# Versions follow its environment.yaml where a Python 3.12 wheel exists. PointMaze also needs
+# mujoco-py and MuJoCo 2.1 binaries, set up apart (docs/cluster.md).
+wm = [
+    "hydra-core>=1.2",
+    "hydra-submitit-launcher>=1.2",
+    "omegaconf>=2.3",
+    "einops>=0.4",
+    "gym==0.23.1",
+    "pymunk==6.8.0",
+    "shapely>=2.0",
+    "pygame>=2.5",
+    "opencv-python-headless>=4.8",
+    "scikit-image>=0.22",
+    "matplotlib>=3.8",
+    "decord==0.6.0",
+    "imageio>=2.34",
+    "imageio-ffmpeg>=0.4.9",  # DINO-WM writes mp4s; without it imageio falls back to pyav and fails
+    "submitit>=1.5",
+    "wandb>=0.16",
+    "psutil>=5.9",
+    # The checkpoints pickle their accelerate optimizers next to the model modules.
+    "accelerate>=0.26",
+]
+
+# S3: PointMaze. mujoco-py 2.1 compiles on first import against MuJoCo 2.1 binaries and GL libraries;
+# on the cluster, run scripts/cluster/setup_mujoco.sh after syncing.
+maze = ["mujoco-py>=2.1,<2.2", "cython<3", "patchelf>=0.17"]
 
 [dependency-groups]
 dev = ["pytest>=8.0", "ruff>=0.6"]
