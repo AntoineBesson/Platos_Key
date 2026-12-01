@@ -48,13 +48,13 @@ One block per session. Each session updates its own block at the end of every ru
   - `configs/recipient.yaml` filled from the three checkpoints: `dinov2_vits14`, `x_norm_patchtokens`, 384 dims, 224 px frames resized to 196 px, 14 x 14 grid, mean/std 0.5, patch tokens only. S1's reading is confirmed.
   - Tests (`tests/wm/`, CPU, tiny modules, the real `VWorldModel` from the submodule): identity swap equals the native latents and the native rollout within 1e-5. Full suite: 112 passed, 6 skipped.
   - Cluster: everything runs on Antoine's Slurm cluster (docs/cluster.md), data and checkpoints are in `~/pkw_data`.
-- E0 reproduced (docs/EXPERIMENTS.md, 50 episodes each, 95% intervals): PushT open-loop CEM 0.86 [0.76, 0.94] (paper 0.86), PushT MPC 0.93 [0.82, 1.00] on 40 of 50 episodes so far (paper 0.90; last 10 rerunning), Wall MPC 0.96 (0.96), Wall CEM 0.60 [0.46, 0.74] (0.74), PointMaze MPC 1.00 (0.98), PointMaze CEM 0.98 (0.80). All within 10 points except Wall open-loop (14 under, interval reaches the paper), so the E0 kill rule does not fire. Time per episode: PushT 196 s (CEM, P100) and 281 s (MPC, RTX 3090); Wall 66 to 76 s; PointMaze about 110 s (P100).
+- E0 reproduced (docs/EXPERIMENTS.md, 50 episodes each, 95% intervals): PushT open-loop CEM 0.86 [0.76, 0.94] (paper 0.86), PushT MPC 0.88 [0.78, 0.96] (paper 0.90), Wall MPC 0.96 (0.96), Wall CEM 0.60 [0.46, 0.74] (0.74), PointMaze MPC 1.00 (0.98), PointMaze CEM 0.98 (0.80). All within 10 points except Wall open-loop (14 under, interval reaches the paper), so the E0 kill rule does not fire. Time per episode: PushT 196 s (CEM, P100) and 357 s (MPC, RTX 3090); Wall 66 to 76 s; PointMaze about 110 s (P100).
 - Done for S1 on the cluster: `PKW_WEIGHTS=1 pytest tests/encoders/test_weights.py` 6 passed (DINOv2 matches DINO-WM within 1e-3; DINOv3, SigLIP 2, V-JEPA 2, CanViT dims and grid). PushT fit-split cache for all five encoders, final layer, 5,000 frames (`~/pkw/cache` on the cluster, 7.5 GB).
 - PointMaze: mujoco-py 2.1 is built in user space on the cluster (`scripts/cluster/setup_mujoco.sh`, `--extra maze`); rerun it after any env sync.
 - Note for S1: CanViT fails with `--dtype fp16` (`vpe` frequencies stay fp32); the cache was built with `--dtype fp32` compute and fp16 storage.
 - Note for S2: on GPU, `tests/test_align.py::test_learned_linear_converges_to_known_map` fails with a cuda/cpu device mismatch at `src/pkw/metrics/geometry.py:87`; it passes on CPU.
 - Next (S5, E1): `SwappedEncoder(build_encoder(donor), latent_map)` passed as `encoder=` to `pkw.wm.dinowm.run_plan` (or `DinoWM.plan`) plans with a donor; `DinoWM.rollout` gives open-loop latents from a mapped start.
-- GPU hours: about 11 (E0 10.9 on P100 and RTX 3090, caches 0.2, tests and failed tries the rest).
+- GPU hours: about 14 (E0 12.8 on P100 and RTX 3090, caches 0.2, tests and failed tries the rest).
 
 ## S4 Active vision
 
