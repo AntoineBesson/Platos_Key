@@ -86,7 +86,7 @@ One block per session. Each session updates its own block at the end of every ru
   2. `e1_probe` (segmentation stitching on ADE20K, `scripts/cluster/e1_probe.sh`, about 1 GPU hour plus a 0.9 GB download): after the week-3 block, with Antoine's go.
   3. Note for S6 (report): Antoine wants the report to state the difference between function (world model, planning: dynamics, compounding error, action ranking) and geometry (retrieval, mKNN, CKA, segmentation); see DECISIONS 2026-12-01. Put e1_probe retention next to e1_plan retention for the same maps.
   4. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
-  5. After S4 merges: `e2_glimpse` pilot.
+  5. S4 merged (PR #5). Before any E2 job, in the same approved block: the S4 real-weight check `PKW_WEIGHTS=1 uv run --no-sync pytest -q -s tests/active/test_weights_active.py` (about 5 GPU min, downloads CanViT-B and the ADE20K canvas probe; confirms the probe repo name eg_c2f loads, else pass `probe_repo=` to `build_canvas_encoder`). Then the `e2_glimpse` pilot.
 
 ## S6 Report
 
