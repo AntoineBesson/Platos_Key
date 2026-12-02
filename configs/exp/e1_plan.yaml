@@ -1,0 +1,46 @@
+# E1 run 2: closed-loop planning with a swapped encoder, on E0's seeds (99 to 108, 5 episodes
+# each = 50 episodes), so start and goal states match E0's native runs exactly.
+# Native reference: E0's open-loop CEM rows (docs/EXPERIMENTS.md), not rerun.
+# Job fields must match pkw.run.e1_plan.plan_job exactly.
+exp: e1_plan
+partition: P100
+group_by: [task, donor, map, planner]   # one array task runs all seeds of a config (donor loaded once)
+defaults: {layer: -1, planner: cem, n_evals: 5}
+phases:
+  - name: smoke                  # first job on the cluster: one seed (5 episodes), real code path.
+    grid:                        # Same key as week3's first job, so it is not run twice.
+      task: [pusht]
+      donor: [dinov3]
+      map: [procrustes]
+      seed: [99]
+  - name: week3                  # real maps: 50 episodes per (task, donor, map)
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [dinov3, siglip2]
+      map: [procrustes, ridge]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: week3_floors           # floors: 20 episodes, enough to show they sit near zero
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [dinov3, siglip2]
+      map: [random_orthogonal, shuffled_procrustes]
+      seed: [99, 100, 101, 102]
+  - name: more_donors            # week 4: V-JEPA 2 and CanViT t = 0, rotation and ridge
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [vjepa2, canvit]
+      map: [procrustes, ridge]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: map_ablation           # week 7: PCA-k, learned linear, MLP for the two main donors
+    grid:
+      task: [pusht, wall, point_maze]
+      donor: [dinov3, siglip2]
+      map: [pca_procrustes, learned_linear, mlp]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: mpc_best               # closed-loop MPC (capped at 5 rounds) for the best pair only;
+    grid:                        # edit donor and map once the CEM table is in
+      task: [pusht, wall, point_maze]
+      donor: [dinov3]
+      map: [procrustes]
+      planner: [mpc_cem]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]

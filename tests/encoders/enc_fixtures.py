@@ -43,8 +43,13 @@ def tiny_dinov3():
 
     torch.manual_seed(0)
     cfg = DINOv3ViTConfig(
-        hidden_size=32, num_hidden_layers=3, num_attention_heads=2, intermediate_size=64,
-        patch_size=16, num_register_tokens=4, image_size=224,
+        hidden_size=32,
+        num_hidden_layers=3,
+        num_attention_heads=2,
+        intermediate_size=64,
+        patch_size=16,
+        num_register_tokens=4,
+        image_size=224,
     )
     return DINOv3ViTModel(cfg)
 
@@ -54,8 +59,12 @@ def tiny_siglip2():
 
     torch.manual_seed(0)
     cfg = SiglipVisionConfig(
-        hidden_size=32, num_hidden_layers=3, num_attention_heads=2, intermediate_size=64,
-        patch_size=16, image_size=224,
+        hidden_size=32,
+        num_hidden_layers=3,
+        num_attention_heads=2,
+        intermediate_size=64,
+        patch_size=16,
+        image_size=224,
     )
     return SiglipVisionModel(cfg)
 
@@ -65,9 +74,17 @@ def tiny_vjepa2():
 
     torch.manual_seed(0)
     cfg = VJEPA2Config(
-        hidden_size=32, num_hidden_layers=3, num_attention_heads=2, mlp_ratio=2.0, patch_size=16,
-        tubelet_size=2, crop_size=224, frames_per_clip=2, pred_hidden_size=32,
-        pred_num_hidden_layers=1, pred_num_attention_heads=2,
+        hidden_size=32,
+        num_hidden_layers=3,
+        num_attention_heads=2,
+        mlp_ratio=2.0,
+        patch_size=16,
+        tubelet_size=2,
+        crop_size=224,
+        frames_per_clip=2,
+        pred_hidden_size=32,
+        pred_num_hidden_layers=1,
+        pred_num_attention_heads=2,
     )
     return VJEPA2Model(cfg)
 

@@ -1,0 +1,190 @@
+"""Sweep launcher (expansion, keys, estimate, array files) and summary tables."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+import yaml
+
+from pkw.run import sweep
+from pkw.run.common import expand_jobs, job_key, load_exp_config
+from pkw.run.e1_plan import plan_job
+from pkw.run.e2_glimpse import glimpse_job
+from pkw.run.summary import (
+    geometry_vs_function,
+    retention_ci,
+    summarize_plan,
+)
+
+
+def test_config_jobs_have_the_runners_keys():
+    """The launcher must recognise finished runs: its keys equal the runners' own keys."""
+    j = expand_jobs(load_exp_config("e1_plan"), ["week3"])[0]
+    assert (
+        j["key"]
+        == plan_job(
+            j["task"], j["donor"], j["layer"], j["map"], j["planner"], j["seed"], j["n_evals"]
+        )["key"]
+    )
+    g = expand_jobs(load_exp_config("e2_glimpse"), ["pilot"])[0]
+    assert (
+        g["key"]
+        == glimpse_job(
+            g["task"], g["order"], g["n_glimpses"], g["map"], g["planner"], g["seed"], g["n_evals"]
+        )["key"]
+    )
+    r = expand_jobs(load_exp_config("e1_rollout"), ["week3"])[0]
+    core = {
+        k: r[k]
+        for k in (
+            "exp",
+            "task",
+            "donor",
+            "layer",
+            "map",
+            "n_windows",
+            "horizon",
+            "n_candidates",
+            "seed",
+        )
+    }
+    assert r["key"] == job_key(core)
+
+
+def test_expand_counts_and_dedup():
+    cfg = load_exp_config("e1_plan")
+    assert len(expand_jobs(cfg, ["week3"])) == 3 * 2 * 2 * 10
+    assert len(expand_jobs(cfg, ["week3_floors"])) == 3 * 2 * 2 * 4
+    cfg["phases"].append(cfg["phases"][0] | {"name": "dup"})
+    assert len(expand_jobs(cfg, ["week3", "dup"])) == 120
+
+
+def test_cost_model_cem_fixed_mpc_bounded():
+    cem = {"exp": "e1_plan", "task": "pusht", "planner": "cem", "donor": "dinov2", "n_evals": 5}
+    lo, hi = sweep.job_seconds(cem)
+    assert lo == hi == 5 * 196 + sweep.PER_PLAN_JOB_S
+    lo, hi = sweep.job_seconds(cem | {"planner": "mpc_cem"})
+    assert lo == 5 * 357 + sweep.PER_PLAN_JOB_S and hi == 5 * 5 * 196 + sweep.PER_PLAN_JOB_S
+
+
+def test_build_skips_finished_runs_and_writes_array(tmp_path, monkeypatch):
+    plan = sweep.build("e1_plan", ["week3"], results=tmp_path, cache_root=tmp_path / "cache")
+    assert plan["n_done"] == 0 and len(plan["tasks"]) == 12  # grouped by task, donor, map
+    j = plan["tasks"][0]["jobs"][0]
+    d = tmp_path / "e1_plan" / "run1"
+    d.mkdir(parents=True)
+    (d / "config.yaml").write_text(yaml.safe_dump({"key": j["key"]}))
+    (d / "metrics.json").write_text("{}")
+    plan2 = sweep.build("e1_plan", ["week3"], results=tmp_path, cache_root=tmp_path / "cache")
+    assert plan2["n_done"] == 1
+    est = sweep.estimate(plan2, max_parallel=4)
+    assert est["episodes"] == 595 and est["gpu_hours_high"] > 20
+    folder = sweep.write_array(plan2, est, tmp_path / "sweeps")
+    lines = (folder / "jobs.jsonl").read_text().splitlines()
+    assert len(lines) == 12
+    first = json.loads(lines[0])
+    assert first["argvs"][0][0] == "pkw.run.e1_plan" and "--seed" in first["argvs"][0]
+    assert len(json.loads((folder / "preps.jsonl").read_text().splitlines()[0])["argvs"]) == 1
+    cmds = sweep.sbatch_commands(folder, plan2, est, 2, "P100")
+    assert "--array=0-2%2" in cmds[0] and "--dependency=afterok:PREP_JOBID" in cmds[1]
+    assert "--array=0-11%2" in cmds[1]
+
+
+def test_submit_needs_a_human_yes(monkeypatch, capsys):
+    monkeypatch.setattr(sweep, "write_array", lambda plan, est: __import__("pathlib").Path("/x"))
+    called = []
+    monkeypatch.setattr(sweep.subprocess, "run", lambda *a, **k: called.append(a))
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    assert sweep.main(["e1_plan", "--phase", "week3", "--submit"]) == 1
+    assert not called
+    assert "not submitting" in capsys.readouterr().out
+
+
+def test_run_line_skips_already_run_and_continues(tmp_path, monkeypatch):
+    import types
+
+    calls = []
+
+    def fake_main(argv):
+        calls.append(argv)
+        if "--seed" in argv and argv[argv.index("--seed") + 1] == "1":
+            raise RuntimeError("config already ran on test; rule 4 allows one test run")
+        return 0
+
+    mod = types.ModuleType("fake_runner")
+    mod.main = fake_main
+    monkeypatch.setitem(__import__("sys").modules, "fake_runner", mod)
+    f = tmp_path / "jobs.jsonl"
+    f.write_text(
+        json.dumps(
+            {
+                "argvs": [["fake_runner", "--seed", "1"], ["fake_runner", "--seed", "2"]],
+                "names": ["a", "b"],
+                "seconds_high": 1,
+            }
+        )
+        + "\n"
+    )
+    assert sweep.run_line(str(f), 0, "/ck", "/data") == 0
+    assert len(calls) == 2 and calls[1][-4:] == ["--ckpt-base", "/ck", "--data-dir", "/data"]
+
+
+def _write_run(root, exp, name, d):
+    p = root / exp / name
+    p.mkdir(parents=True)
+    (p / "metrics.json").write_text(json.dumps(d))
+    (p / "config.yaml").write_text(yaml.safe_dump({"key": d.get("key", name)}))
+
+
+def test_retention_paired_and_summary(tmp_path):
+    for seed in (99, 100):
+        _write_run(
+            tmp_path,
+            "e0",
+            f"n{seed}",
+            {"task": "pusht", "planner": "cem", "seed": seed, "n_successes": 4, "n_episodes": 5},
+        )
+        for donor, s in (("dinov3", 2), ("siglip2", 4)):
+            _write_run(
+                tmp_path,
+                "e1_plan",
+                f"{donor}{seed}",
+                {
+                    "key": f"{donor}{seed}",
+                    "task": "pusht",
+                    "donor": donor,
+                    "layer": -1,
+                    "map": "procrustes",
+                    "planner": "cem",
+                    "seed": seed,
+                    "n_successes": s,
+                    "n_episodes": 5,
+                    "seconds_total": 1000,
+                    "map_geometry": {"cka": 0.3 if donor == "dinov3" else 0.6},
+                },
+            )
+    rows = summarize_plan("e1_plan", tmp_path)
+    by = {r["donor"]: r for r in rows}
+    assert by["dinov3"]["success"] == pytest.approx(0.4)
+    assert by["dinov3"]["retention"] == pytest.approx(0.5)
+    assert by["siglip2"]["retention"] == pytest.approx(1.0)
+    assert by["dinov3"]["retention_paired"] is True
+    assert by["dinov3"]["n_episodes"] == 10 and by["dinov3"]["seeds"] == "99 100"
+    assert by["siglip2"]["retention_lo"] == pytest.approx(1.0)  # identical per seed
+    assert geometry_vs_function(rows) == []  # needs 3 configs
+
+
+def test_retention_unpaired_when_seeds_differ():
+    r = retention_ci({1: (5, 10)}, {2: (8, 10)}, n_boot=2000)
+    assert r["paired"] is False and r["retention"] == pytest.approx(0.625)
+    assert r["lo"] < 0.625 < r["hi"]
+
+
+def test_geometry_vs_function_spearman():
+    rows = [
+        {"task": "t", "planner": "cem", "retention": x, "geo_cka": x * 2}
+        for x in (0.1, 0.5, 0.3, 0.9)
+    ]
+    out = geometry_vs_function(rows)
+    assert out[0]["score"] == "cka" and out[0]["spearman"] == pytest.approx(1.0)

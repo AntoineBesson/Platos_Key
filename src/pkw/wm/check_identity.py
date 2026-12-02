@@ -35,8 +35,9 @@ def main(argv: list[str] | None = None) -> int:
 
     dwm = DinoWM.load(a.ckpt_dir, device="cuda")
     wm, cfg = dwm.wm, dwm.cfg
-    _, dset = hydra.utils.call(cfg.env.dataset, num_hist=cfg.num_hist, num_pred=cfg.num_pred,
-                               frameskip=cfg.frameskip)
+    _, dset = hydra.utils.call(
+        cfg.env.dataset, num_hist=cfg.num_hist, num_pred=cfg.num_pred, frameskip=cfg.frameskip
+    )
     obs, act, _state, _ = dset["valid"][0]  # one whole validation trajectory
     vis = obs["visual"][: cfg.num_hist].unsqueeze(0).cuda()  # (1, H, 3, 224, 224), normalized
     prop = obs["proprio"][: cfg.num_hist].unsqueeze(0).cuda()
@@ -58,8 +59,11 @@ def main(argv: list[str] | None = None) -> int:
         "proprio_emb_dim": int(cfg.proprio_emb_dim),
         "action_emb_dim": int(cfg.action_emb_dim),
     }
-    sw = SwappedEncoder(DINOv2Encoder(name=enc.name, model=base, device="cuda"), IdentityMap(),
-                        emb_dim=spec["feature_dim"])
+    sw = SwappedEncoder(
+        DINOv2Encoder(name=enc.name, model=base, device="cuda"),
+        IdentityMap(),
+        emb_dim=spec["feature_dim"],
+    )
     with torch.no_grad():
         z_nat = wm.encode_obs(o)["visual"]
         with swap_encoder(wm, sw):
@@ -80,10 +84,12 @@ def main(argv: list[str] | None = None) -> int:
         "encode_max_abs_err": float((z_nat - z_sw).abs().max()),
         "encode_rel_err": float((z_nat - z_sw).norm() / z_nat.norm()),
         "rollout_max_abs_err": float((r_nat["visual"] - r_sw["visual"]).abs().max()),
-        "rollout_rel_err": float((r_nat["visual"] - r_sw["visual"]).norm()
-                                 / r_nat["visual"].norm()),
+        "rollout_rel_err": float(
+            (r_nat["visual"] - r_sw["visual"]).norm() / r_nat["visual"].norm()
+        ),
         "encode_native_vs_wm_max_abs_err": float(
-            (rearrange(g0.tokens, "b h w d -> b (h w) d") - z_nat[0, :1]).abs().max()),
+            (rearrange(g0.tokens, "b h w d -> b (h w) d") - z_nat[0, :1]).abs().max()
+        ),
         "token_std": float(z_nat.std()),
     }
     print(json.dumps(res, indent=2))

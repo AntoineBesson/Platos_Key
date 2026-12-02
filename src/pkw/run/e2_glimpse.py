@@ -1,0 +1,162 @@
+"""E2: plan from a CanViT canvas built from t glimpses, rotated into DINOv2 space (RQ4).
+
+    uv run python -m pkw.run.e2_glimpse --task pusht --order c2f --n-glimpses 4 \
+        --ckpt-base $CKPT --data-dir $DATASET_DIR --seed 99 --n-evals 5 [--map procrustes]
+
+The donor is S4's ``pkw.active.build_canvas_encoder(order, n_glimpses)``; its canvas lives in the
+space of S1's CanViT donor (one full-scene glimpse equals it), so the map is the E1 CanViT map
+``results/maps/{task}/canvit_L-1_{map}.pt`` (fit split, hyperparameters on val), reused as is.
+Planning is E1's (``pkw.run.e1_plan``): same plan configs, seeds and episodes.
+
+Mode ``fresh`` (this runner): every image the planner encodes (start, goal, each MPC
+re-observation) gets a new canvas from ``n_glimpses`` glimpses. ``metrics.json`` adds the mean
+``pixels_seen`` (resolution-weighted, S4) and ``coverage`` (plain area) over those encodes, the
+x axes of the success vs pixels curve.
+
+Not wired yet: the closed-loop ``incremental`` variant (canvas kept across MPC rounds). S4's
+incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals
+and the 300 CEM copies in batches of different sizes, so it needs a hook in the MPC loop that
+feeds only each env's newest observation (docs/STATUS.md, S5 next).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+
+import torch
+
+from pkw.run.common import TASKS, guard_test_once, job_key, make_run_dir
+from pkw.run.e1_plan import plan_overrides  # noqa: F401  (same planning settings as E1)
+from pkw.run.e1_plan import run as plan_run
+
+ORDERS = ("c2f", "eg_c2f", "random")
+
+
+class PixelsRecorder:
+    """Wraps a glimpse encoder: same Encoder interface, logs pixels_seen and coverage per call."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.model_id, self.dim = inner.model_id, inner.dim
+        self.grid = getattr(inner, "grid", None)
+        self.calls: list[dict] = []
+
+    def encode(self, frames, layers):
+        out = self.inner.encode(frames, layers)
+        ps, cov = getattr(self.inner, "pixels_seen", None), getattr(self.inner, "coverage", None)
+        self.calls.append(
+            {
+                "batch": int(frames.shape[0]),
+                "pixels_seen": float(torch.as_tensor(ps).float().mean())
+                if ps is not None
+                else None,
+                "coverage": float(torch.as_tensor(cov).float().mean()) if cov is not None else None,
+            }
+        )
+        return out
+
+    def summary(self) -> dict:
+        def mean(k):
+            v = [c[k] for c in self.calls if c[k] is not None]
+            return sum(v) / len(v) if v else None
+
+        return {
+            "n_encode_calls": len(self.calls),
+            "pixels_seen": mean("pixels_seen"),
+            "coverage": mean("coverage"),
+        }
+
+
+def glimpse_job(
+    task, order, n_glimpses, map_name, planner, seed, n_evals, glimpse_seed=0, mode="fresh"
+) -> dict:
+    if order not in ORDERS:
+        raise ValueError(f"order must be one of {ORDERS}")
+    if mode != "fresh":
+        raise NotImplementedError("only the fresh-canvas mode is wired (see module docstring)")
+    job = {
+        "exp": "e2_glimpse",
+        "task": task,
+        "donor": "canvit",
+        "layer": -1,
+        "map": map_name,
+        "order": order,
+        "n_glimpses": int(n_glimpses),
+        "glimpse_seed": int(glimpse_seed),
+        "mode": mode,
+        "planner": planner,
+        "seed": int(seed),
+        "n_evals": int(n_evals),
+    }
+    job["key"] = job_key(job)
+    return job
+
+
+def run(
+    job: dict, ckpt_base, out: Path, glimpse_encoder, latent_map, map_meta=None, run_plan=None
+) -> dict:
+    from pkw.run.common import write_metrics
+    from pkw.wm.adapter import SwappedEncoder
+
+    rec = PixelsRecorder(glimpse_encoder)
+    sw = SwappedEncoder(rec, latent_map, layer=-1)
+    m = plan_run(job, ckpt_base, out, encoder=sw, run_plan=run_plan, map_meta=map_meta)
+    m.update({k: job[k] for k in ("order", "n_glimpses", "glimpse_seed", "mode")})
+    m.update(rec.summary())
+    write_metrics(out, m)
+    return m
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    p.add_argument("--task", choices=sorted(TASKS), required=True)
+    p.add_argument("--order", choices=ORDERS, required=True)
+    p.add_argument("--n-glimpses", type=int, required=True)
+    p.add_argument("--map", default="procrustes")
+    p.add_argument("--planner", choices=["cem", "mpc_cem"], default="cem")
+    p.add_argument("--seed", type=int, default=99)
+    p.add_argument("--glimpse-seed", type=int, default=0)
+    p.add_argument("--n-evals", type=int, default=5)
+    p.add_argument("--ckpt-base", required=True)
+    p.add_argument("--data-dir", required=True)
+    p.add_argument("--device", default="cuda")
+    p.add_argument("--run-id", default=None)
+    p.add_argument("--force", action="store_true")
+    a = p.parse_args(argv)
+    os.environ["DATASET_DIR"] = str(Path(a.data_dir).resolve())
+
+    from pkw.active import build_canvas_encoder  # S4
+    from pkw.run.maps import get_map
+
+    job = glimpse_job(
+        a.task, a.order, a.n_glimpses, a.map, a.planner, a.seed, a.n_evals, a.glimpse_seed
+    )
+    guard_test_once(job, force=a.force)
+    m, meta = get_map(a.task, "canvit", -1, a.map)
+    enc = build_canvas_encoder(a.order, a.n_glimpses, seed=a.glimpse_seed, device=a.device)
+    out = make_run_dir({**job, "map_meta": meta}, run_id=a.run_id)
+    res = run(job, a.ckpt_base, out, enc, m, map_meta=meta)
+    print(
+        json.dumps(
+            {
+                k: res.get(k)
+                for k in (
+                    "task",
+                    "order",
+                    "n_glimpses",
+                    "success_rate",
+                    "n_episodes",
+                    "pixels_seen",
+                    "coverage",
+                )
+            }
+        )
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

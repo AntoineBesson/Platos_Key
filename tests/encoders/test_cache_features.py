@@ -47,8 +47,8 @@ def test_resolve_layers(cf):
     assert cf.resolve_layers(["-1", "3"], 12) == [-1, 3]
 
 
-def _source(n_eps=3, T=12):
-    vids = {e: frames(b=T, h=64, w=64, seed=e) for e in range(n_eps)}
+def _source(n_eps=3, T=12, seed_off=0):
+    vids = {e: frames(b=T, h=64, w=64, seed=e + seed_off) for e in range(n_eps)}
     return lambda e, ts: vids[e][list(ts)]
 
 
@@ -65,8 +65,17 @@ def test_cache_split_roundtrip(cf, tmp_path, which):
         enc = DINOv3Encoder(model=tiny_dinov3(), grid=(14, 14), device="cpu")
     src = _source()
     ids = [(2, 0), (0, 5), (0, 1), (1, 11), (2, 3)]
-    paths = cf.cache_split(enc, src, ids, [-1, 1], tmp_path, "pusht", "fit", batch_size=2,
-                           metadata={"seed": 0, "git_sha": "abc"})
+    paths = cf.cache_split(
+        enc,
+        src,
+        ids,
+        [-1, 1],
+        tmp_path,
+        "pusht",
+        "fit",
+        batch_size=2,
+        metadata={"seed": 0, "git_sha": "abc"},
+    )
     assert set(paths) == {-1, 1}
     p = paths[-1]
     assert p == tmp_path / enc.model_id / "layer-1" / "pusht" / "fit.safetensors"
@@ -109,10 +118,20 @@ def test_main_end_to_end_on_fake_dataset(cf, tmp_path, monkeypatch):
 
     monkeypatch.setattr(cf, "DinoWMVideoFrames", FakeFrames)
     monkeypatch.setattr(pkw.encoders, "build_encoder", fake_build)
-    rc = cf.main([
-        "--data-dir", str(tmp_path / "data"), "--out", str(tmp_path / "cache"),
-        "--results", str(tmp_path / "results"), "--stride", "4", "--layers", "mid",
-    ])
+    rc = cf.main(
+        [
+            "--data-dir",
+            str(tmp_path / "data"),
+            "--out",
+            str(tmp_path / "cache"),
+            "--results",
+            str(tmp_path / "results"),
+            "--stride",
+            "4",
+            "--layers",
+            "mid",
+        ]
+    )
     assert rc == 0
     runs = list((tmp_path / "results" / "cache").iterdir())
     assert len(runs) == 1
@@ -148,3 +167,30 @@ def test_video_frame_source_reads_dino_wm_layout(cf, tmp_path):
     assert abs(x[0].float().mean().item() - 40) < 6 and abs(x[1].float().mean().item() - 160) < 6
     with pytest.raises(IndexError):
         src(0, [9])
+
+
+def test_concurrent_envs_do_not_share_temp_files(cf, tmp_path):
+    """Regression (1 Dec 2026, Wall prep SIGBUS): two envs cached at the same time, same encoder
+    and split, used one memmap file. Here a second env is cached in full while the first is
+    between batches; both caches must hold their own frames."""
+    from pkw.encoders.dinov2 import DINOv2Encoder
+
+    torch.manual_seed(0)
+    enc = DINOv2Encoder(model=TinyHubDinov2(), grid=(14, 14), device="cpu")
+    src_a, src_b = _source(seed_off=0), _source(seed_off=100)
+    ids = [(0, 0), (1, 2), (2, 4)]
+    state = {"done": False}
+
+    def interleaved(e, ts):
+        if not state["done"]:  # first episode of env A read, its memmap is open: run env B now
+            state["done"] = True
+            cf.cache_split(enc, src_b, ids, [-1], tmp_path, "wall", "fit", batch_size=1)
+        return src_a(e, ts)
+
+    p = cf.cache_split(enc, interleaved, ids, [-1], tmp_path, "point_maze", "fit", batch_size=1)[-1]
+    for env, src in (("point_maze", src_a), ("wall", src_b)):
+        t = load_file(str(tmp_path / enc.model_id / "layer-1" / env / "fit.safetensors"))
+        for row, (e, ts) in enumerate(ids):
+            ref = enc.encode(src(e, [ts]), [-1])[-1].tokens[0]
+            assert torch.allclose(t["tokens"][row].float(), ref, atol=2e-2, rtol=1e-2), env
+    assert p.exists() and not (tmp_path / ".tmp").exists()

@@ -51,9 +51,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--ckpt-base", required=True, help="folder holding outputs/<model_name>/")
     p.add_argument("--data-dir", required=True, help="DATASET_DIR, holding pusht_noise/ etc.")
     p.add_argument("--seed", type=int, default=99)
-    p.add_argument("--planner", choices=["mpc_cem", "cem"], default="mpc_cem",
-                   help="mpc_cem: the task's plan config (paper Table 1); cem: open loop, "
-                        "conf/planner/cem.yaml (paper Table 8)")
+    p.add_argument(
+        "--planner",
+        choices=["mpc_cem", "cem"],
+        default="mpc_cem",
+        help="mpc_cem: the task's plan config (paper Table 1); cem: open loop, "
+        "conf/planner/cem.yaml (paper Table 8)",
+    )
     p.add_argument("--n-evals", type=int, default=None, help="default: the config's (50)")
     p.add_argument("--out-root", default=str(REPO / "results" / "e0"))
     p.add_argument("--run-id", default=None)
@@ -66,7 +70,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.planner == "cem":
         config_name = "plan"
         extra = ["planner=cem", f"goal_source={GOAL_SOURCE[a.task]}", "n_evals=50"]
-    overrides = [*extra,
+    overrides = [
+        *extra,
         f"model_name={model_name}",
         f"ckpt_base_path={Path(a.ckpt_base).resolve()}",
         f"seed={a.seed}",
@@ -79,8 +84,14 @@ def main(argv: list[str] | None = None) -> int:
     sha, sub_sha = git_sha(), git_sha(REPO / "third_party" / "dino_wm")
     (out / "config.yaml").write_text(
         yaml.safe_dump(
-            {"task": a.task, "config_name": config_name, "overrides": overrides,
-             "seed": a.seed, "git_sha": sha, "dino_wm_sha": sub_sha}
+            {
+                "task": a.task,
+                "config_name": config_name,
+                "overrides": overrides,
+                "seed": a.seed,
+                "git_sha": sha,
+                "dino_wm_sha": sub_sha,
+            }
         )
     )
 
@@ -103,15 +114,16 @@ def main(argv: list[str] | None = None) -> int:
         "seconds_total": res["seconds"],
         "seconds_per_episode": res["seconds"] / n,
         "note_timing": "seconds_total / n; CEM plans episodes one after another, MPC adds"
-                       " replanning rounds until every episode succeeds",
+        " replanning rounds until every episode succeeds",
         "dedup_encoder": True,
         "attn_chunk": int(os.environ.get("PKW_ATTN_CHUNK", "64")),
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
         "seed": a.seed,
         "git_sha": sha,
         "dino_wm_sha": sub_sha,
-        "final_eval": {k: (float(v) if isinstance(v, (int, float)) else str(v))
-                       for k, v in logs.items()},
+        "final_eval": {
+            k: (float(v) if isinstance(v, (int, float)) else str(v)) for k, v in logs.items()
+        },
     }
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(json.dumps(metrics, indent=2))
