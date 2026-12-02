@@ -188,3 +188,21 @@ def test_geometry_vs_function_spearman():
     ]
     out = geometry_vs_function(rows)
     assert out[0]["score"] == "cka" and out[0]["spearman"] == pytest.approx(1.0)
+
+
+def test_prep_caches_only_the_layers_each_donor_uses(tmp_path):
+    """Disk quota: a donor is cached at its own jobs' layers, not at every layer of the sweep."""
+    from pkw.run.sweep import prep_argv, preps_for
+
+    jobs = [
+        {"task": "pusht", "donor": "dinov3", "layer": 6, "map": "ridge"},
+        {"task": "pusht", "donor": "dinov3", "layer": -1, "map": "procrustes"},
+        {"task": "pusht", "donor": "canvit", "layer": -1, "map": "ridge"},
+    ]
+    (p,) = preps_for(jobs, cache_root=tmp_path)
+    for split in ("fit", "val"):
+        assert sorted(p["missing"][split]["dinov3"]) == [-1, 6]
+        assert p["missing"][split]["canvit"] == [-1]
+    argv = prep_argv(p)
+    pairs = argv[argv.index("--pairs") + 1 :]
+    assert sorted(pairs) == ["canvit:-1:ridge", "dinov3:-1:procrustes", "dinov3:6:ridge"]

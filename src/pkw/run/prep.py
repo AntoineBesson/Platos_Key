@@ -25,13 +25,20 @@ SPLITS = ("fit", "val")
 
 
 def missing_caches(
-    task: str, donors: list[str], layers: list[int], root: Path = CACHE
+    task: str,
+    donors: list[str],
+    layers: list[int],
+    root: Path = CACHE,
+    pairs: list[tuple[str, int]] | None = None,
 ) -> dict[str, dict[str, list[int]]]:
-    """{split: {encoder: [layers]}} still to cache (the recipient's final layer included)."""
+    """{split: {encoder: [layers]}} still to cache (the recipient's final layer included).
+    ``pairs`` (donor, layer) replaces the donors x layers product when given, so a donor is only
+    cached at the layers its jobs use (disk quota on the cluster)."""
     from pkw.run.maps import cache_file
 
     need: dict[str, dict[str, list[int]]] = {}
-    pairs = [(RECIPIENT, -1)] + [(d, L) for d in donors for L in layers if d != RECIPIENT]
+    want = pairs if pairs is not None else [(d, L) for d in donors for L in layers]
+    pairs = [(RECIPIENT, -1)] + sorted({(d, int(L)) for d, L in want if d != RECIPIENT})
     for split in SPLITS:
         for enc, L in pairs:
             if not cache_file(enc, L, task, split, root).exists():
@@ -85,6 +92,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--donors", nargs="+", required=True)
     p.add_argument("--layers", nargs="+", type=int, default=[-1])
     p.add_argument("--maps", nargs="+", required=True)
+    p.add_argument(
+        "--pairs",
+        nargs="+",
+        default=None,
+        help="donor:layer:map triples; replace the donors x layers x maps product",
+    )
     p.add_argument("--ckpt-base", required=True)
     p.add_argument("--data-dir", required=True)
     p.add_argument("--device", default="cuda")
@@ -92,7 +105,13 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
-    for split, encs in missing_caches(a.task, a.donors, a.layers).items():
+    triples = (
+        [(d, int(L), m) for d, L, m in (t.rsplit(":", 2) for t in a.pairs)]
+        if a.pairs
+        else [(d, L, m) for d in a.donors for L in a.layers for m in a.maps]
+    )
+    pairs = sorted({(d, L) for d, L, _ in triples})
+    for split, encs in missing_caches(a.task, a.donors, a.layers, pairs=pairs).items():
         for enc, layers in encs.items():
             cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
             log.info("cache: %s", " ".join(cmd))
@@ -102,29 +121,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     from pkw.run.maps import get_map
 
-    for donor in a.donors:
-        for L in a.layers:
-            for m in a.maps:
-                if m == "identity":
-                    continue
-                _, meta = get_map(
-                    a.task,
-                    donor,
-                    L,
-                    m,
-                    **({"train": {"device": a.device}} if m in ("learned_linear", "mlp") else {}),
-                )
-                g = meta["geometry"]
-                log.info(
-                    "%s %s L%d %s: val residual %.3f, retrieval %.3f of %d",
-                    a.task,
-                    donor,
-                    L,
-                    m,
-                    g["val_residual"],
-                    g["retrieval_top1"],
-                    g["retrieval_gallery"],
-                )
+    for donor, L, m in triples:
+        if m == "identity":
+            continue
+        _, meta = get_map(
+            a.task,
+            donor,
+            L,
+            m,
+            **({"train": {"device": a.device}} if m in ("learned_linear", "mlp") else {}),
+        )
+        g = meta["geometry"]
+        log.info(
+            "%s %s L%d %s: val residual %.3f, retrieval %.3f of %d",
+            a.task,
+            donor,
+            L,
+            m,
+            g["val_residual"],
+            g["retrieval_top1"],
+            g["retrieval_gallery"],
+        )
     return 0
 
 

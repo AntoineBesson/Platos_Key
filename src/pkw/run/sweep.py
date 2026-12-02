@@ -97,7 +97,7 @@ def prep_seconds(prep: dict) -> float:
         frames = 5000 if split == "fit" else 1000
         f = {e: DONOR_FACTOR.get(e, 1.05) for e in encs}
         s += sum(frames * CACHE_S_PER_FRAME * f[e] for e in encs)  # one pass caches all layers
-    s += sum(FIT_S.get(m, 10) for m in prep["maps"]) * len(prep["donors"]) * len(prep["layers"])
+    s += sum(FIT_S.get(m, 10) for _, _, m in prep["triples"])
     return s
 
 
@@ -107,19 +107,22 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
     by_task: dict[str, dict] = {}
     for j in jobs:
         p = by_task.setdefault(
-            j["task"], {"task": j["task"], "donors": set(), "layers": set(), "maps": set()}
+            j["task"],
+            {"task": j["task"], "donors": set(), "layers": set(), "maps": set(), "triples": set()},
         )
         if j.get("map") != "identity":
             p["donors"].add(j["donor"])
             p["layers"].add(int(j.get("layer", -1)))
             p["maps"].add(j["map"])
+            p["triples"].add((j["donor"], int(j.get("layer", -1)), j["map"]))
     out = []
     for t, p in sorted(by_task.items()):
         if not p["donors"]:
             continue
         p = {k: sorted(v) if isinstance(v, set) else v for k, v in p.items()}
         kw = {"root": cache_root} if cache_root else {}
-        p["missing"] = missing_caches(t, p["donors"], p["layers"], **kw)
+        pairs = sorted({(d, L) for d, L, _ in p["triples"]})
+        p["missing"] = missing_caches(t, p["donors"], p["layers"], pairs=pairs, **kw)
         out.append(p)
     return out
 
@@ -198,6 +201,8 @@ def prep_argv(p: dict) -> list[str]:
         *map(str, p["layers"]),
         "--maps",
         *p["maps"],
+        "--pairs",
+        *(f"{d}:{L}:{m}" for d, L, m in p["triples"]),
     ]
 
 
