@@ -83,3 +83,16 @@ def test_identity_only_for_the_recipient(caches):
 def test_missing_cache_says_how_to_build_it(tmp_path):
     with pytest.raises(FileNotFoundError, match="cache_features.py"):
         get_map("wall", "siglip2", -1, "procrustes", cache_root=tmp_path, maps_root=tmp_path)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+def test_val_geometry_with_a_map_trained_on_gpu():
+    """Regression (jobs 1132239_1, _2): an MLP fit on cuda scored against CPU val features."""
+    from pkw.align.learned import MLP
+    from pkw.run.maps import val_geometry
+
+    g = torch.Generator().manual_seed(0)
+    X, Y = torch.randn(2000, 16, generator=g), torch.randn(2000, 8, generator=g)
+    m = MLP(hidden=32, epochs=1, device="cuda").fit(X, Y)
+    out = val_geometry(m, X[:400], Y[:400], n_frames=20)
+    assert 0.0 <= out["retrieval_top1"] <= 1.0
