@@ -37,10 +37,10 @@ phases:
       donor: [dinov3, siglip2]
       map: [pca_procrustes, learned_linear, mlp]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
-  - name: mpc_best               # closed-loop MPC (capped at 5 rounds) for the best pair only;
-    grid:                        # edit donor and map once the CEM table is in
-      task: [pusht, wall, point_maze]
+  - name: mpc_best               # closed-loop MPC (capped at 5 rounds) for the best pair only:
+    grid:                        # dinov3 ridge from the week-3 CEM table (2026-12-02);
+      task: [pusht, wall]        # point_maze dropped, its shuffled floor already succeeds
       donor: [dinov3]
-      map: [procrustes]
+      map: [ridge]
       planner: [mpc_cem]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
