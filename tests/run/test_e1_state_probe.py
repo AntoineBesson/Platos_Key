@@ -78,12 +78,17 @@ def test_run_identity_keeps_pose_rotation_needs_own_probe():
     splits = {"fit": make(400), "val": make(100), "test": make(300)}
     native = lambda x: x  # noqa: E731
     rotated = lambda x: (x.reshape(len(x), 32) @ Q).reshape(len(x), 4, 8)  # noqa: E731
-    res = run(native, {"same": native, "rotated": rotated}, {"rotated": rotated}, splits)
+    res = run(
+        native, {"same": native, "rotated": rotated}, {"rotated": rotated}, splits, mapped_own=True
+    )
     rows = {r["config"]: r for r in res["rows"]}
     assert rows["native"]["in_tolerance"] > 0.95
     assert rows["same"]["retention"] == pytest.approx(1.0)
     assert rows["rotated"]["retention"] < 0.2  # the DINOv2 probe can't read a rotated space
     assert rows["rotated/own_probe"]["retention"] > 0.95  # but the pose is all still there
+    assert (
+        rows["rotated/retrained_probe"]["retention"] > 0.95
+    )  # and a readout on the output finds it
     assert res["n_test"] == 300
 
 

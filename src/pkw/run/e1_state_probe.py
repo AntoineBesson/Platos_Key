@@ -130,8 +130,11 @@ def run(
     splits: dict[str, tuple[Tensor, Tensor]],
     lams: Sequence[float] = (1e-4, 1e-3, 1e-2, 1e-1, 1.0),
     seed: int = 0,
+    mapped_own: bool = False,
 ) -> dict:
-    """splits: {"fit"|"val"|"test": (frames [N, 3, H, W] normalized, state [N, >=5])}."""
+    """splits: {"fit"|"val"|"test": (frames [N, 3, H, W] normalized, state [N, >=5])}.
+    mapped_own: also train a readout on each map's output (is the pose still in the mapped
+    tokens, only not where the DINOv2 readout looks?)."""
     (ff, sf), (fv, sv), (ft, st) = splits["fit"], splits["val"], splits["test"]
     Yf, Yv, Yt = pose_targets(sf), pose_targets(sv), pose_targets(st)
     Nf, Nv, Nt = (featurize(native, x) for x in (ff, fv, ft))
@@ -153,7 +156,13 @@ def run(
 
     rows = [row("native", nat, {"probe": info})]
     for name, fn in mapped.items():
-        rows.append(row(name, pose_errors(probe.predict(featurize(fn, ft)), Yt)))
+        Mt = featurize(fn, ft)
+        rows.append(row(name, pose_errors(probe.predict(Mt), Yt)))
+        if mapped_own:
+            p, inf = select_probe(featurize(fn, ff), Yf, featurize(fn, fv), Yv, lams)
+            rows.append(
+                row(f"{name}/retrained_probe", pose_errors(p.predict(Mt), Yt), {"probe": inf})
+            )
     for name, fn in own.items():
         Of, Ov, Ot = (featurize(fn, x) for x in (ff, fv, ft))
         p, inf = select_probe(Of, Yf, Ov, Yv, lams)
@@ -185,6 +194,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--run-id", default=None)
     p.add_argument("--force", action="store_true", help="replace an existing test run")
+    p.add_argument(
+        "--mapped-own", action="store_true", help="also train a readout on each map's output"
+    )
     a = p.parse_args(argv)
 
     job = {
@@ -198,6 +210,8 @@ def main(argv: list[str] | None = None) -> int:
         "n_test": a.n_test,
         "seed": a.seed,
     }
+    if a.mapped_own:  # only when set, so the key of the first run (without it) is unchanged
+        job["mapped_own"] = True
     job["key"] = job_key(job)
     guard_test_once(job, force=a.force)
 
@@ -239,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
         {**job, "git_sha": git_sha()},
         run_id=a.run_id or (f"{a.task}_s{a.seed}_{time.strftime('%Y%m%d-%H%M%S')}"),
     )
-    res = run(native, mapped, own, splits, seed=a.seed)
+    res = run(native, mapped, own, splits, seed=a.seed, mapped_own=a.mapped_own)
     res["map_meta"] = map_meta
     write_metrics(out, res)
     for r in res["rows"]:
