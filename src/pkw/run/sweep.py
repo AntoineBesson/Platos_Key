@@ -224,17 +224,17 @@ def prep_argv(p: dict) -> list[str]:
 
 
 def _canonical(jobs: list[dict]) -> list[dict]:
-    """E2 jobs keyed exactly as pkw.run.e2_glimpse keys them (a per-t map at one glimpse is
-    the t1 map, so that job is the t1 job), duplicates dropped."""
+    """E2 jobs keyed exactly as pkw.run.e2_glimpse keys them (a per-t map that is the t1
+    CanViT map gives the t1 job), duplicates dropped."""
+    from pkw.run.common import canvas_donor, job_key
+
     out, seen = [], set()
     for j in jobs:
         if (
             j.get("exp") == "e2_glimpse"
             and j.get("map_fit") == "per_t"
-            and int(j["n_glimpses"]) == 1
+            and canvas_donor(j["order"], j["n_glimpses"]) == "canvit"
         ):
-            from pkw.run.common import job_key
-
             j = {k: v for k, v in j.items() if k not in ("map_fit", "key")}
             j["key"] = job_key(j)
         if j["key"] not in seen:

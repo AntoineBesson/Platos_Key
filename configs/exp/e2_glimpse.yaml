@@ -21,9 +21,10 @@ phases:
       order: [c2f]
       n_glimpses: [1, 2, 4, 8, 16]
       seed: [99, 100, 101, 102]
-  - name: orders                 # all three orders, 50 episodes per point, PushT and Wall
-    grid:
+  - name: orders                 # all three orders, 50 episodes per point, PushT and Wall;
+    overrides: {map_fit: per_t}  # one map per (order, t) (pilot_per_t, 2 Dec); t = 16 dropped:
+    grid:                        # every pixel is seen by t = 8 and the pilot gained nothing
       task: [pusht, wall]
       order: [c2f, eg_c2f, random]
-      n_glimpses: [1, 2, 4, 8, 16]
+      n_glimpses: [1, 2, 4, 8]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]

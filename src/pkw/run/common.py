@@ -33,13 +33,17 @@ MODEL_IDS = {
 }
 RECIPIENT = "dinov2"
 
+FULL_SCENE_FIRST = ("c2f", "eg_c2f")  # orders whose first glimpse is the whole scene
 _CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)$")
 
 
 def canvas_donor(order: str, n_glimpses: int) -> str:
     """Name of the CanViT canvas after ``n_glimpses`` glimpses in ``order``, as a donor for
-    caching and map fitting (E2 per-glimpse-count maps). One glimpse is S1's CanViT donor."""
-    return "canvit" if int(n_glimpses) == 1 else f"canvit_{order}_t{int(n_glimpses)}"
+    caching and map fitting (E2 per-glimpse-count maps). One C2F or EG-C2F glimpse is the full
+    scene, i.e. S1's CanViT donor; one random glimpse is not."""
+    if int(n_glimpses) == 1 and order in FULL_SCENE_FIRST:
+        return "canvit"
+    return f"canvit_{order}_t{int(n_glimpses)}"
 
 
 def parse_canvas_donor(name: str) -> tuple[str, int] | None:

@@ -106,7 +106,9 @@ def glimpse_job(
     }
     # Only when it changes the map (one glimpse is S1's CanViT donor either way), so the keys
     # of the t1 runs stay unchanged and a per-t sweep reuses them.
-    if map_fit == "per_t" and int(n_glimpses) != 1:
+    from pkw.run.common import canvas_donor
+
+    if map_fit == "per_t" and canvas_donor(order, n_glimpses) != "canvit":
         job["map_fit"] = "per_t"
     job["key"] = job_key(job)
     return job

@@ -93,3 +93,13 @@ def test_sweep_per_t_keys_match_the_runner_and_prep_uses_canvas_donors(tmp_path)
     (prep,) = plan["preps"]
     assert set(prep["missing"]["fit"]) >= {"canvit", "canvit_c2f_t2", "canvit_c2f_t16"}
     assert "canvit_c2f_t1" not in prep["missing"]["fit"]
+
+
+def test_random_order_first_glimpse_is_not_the_canvit_donor():
+    from pkw.run.common import canvas_donor
+    from pkw.run.e2_glimpse import glimpse_job, map_donor
+
+    assert canvas_donor("c2f", 1) == canvas_donor("eg_c2f", 1) == "canvit"
+    assert canvas_donor("random", 1) == "canvit_random_t1"
+    j = glimpse_job("pusht", "random", 1, "ridge", "cem", 99, 5, map_fit="per_t")
+    assert j["map_fit"] == "per_t" and map_donor(j) == "canvit_random_t1"
