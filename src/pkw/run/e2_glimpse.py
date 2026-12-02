@@ -71,12 +71,25 @@ class PixelsRecorder:
 
 
 def glimpse_job(
-    task, order, n_glimpses, map_name, planner, seed, n_evals, glimpse_seed=0, mode="fresh"
+    task,
+    order,
+    n_glimpses,
+    map_name,
+    planner,
+    seed,
+    n_evals,
+    glimpse_seed=0,
+    mode="fresh",
+    map_fit="t1",
 ) -> dict:
+    """map_fit: "t1" maps every canvas with the map fitted on one full-scene glimpse (S1's
+    CanViT donor); "per_t" uses a map fitted on canvases after the same number of glimpses."""
     if order not in ORDERS:
         raise ValueError(f"order must be one of {ORDERS}")
     if mode != "fresh":
         raise NotImplementedError("only the fresh-canvas mode is wired (see module docstring)")
+    if map_fit not in ("t1", "per_t"):
+        raise ValueError("map_fit must be t1 or per_t")
     job = {
         "exp": "e2_glimpse",
         "task": task,
@@ -91,8 +104,21 @@ def glimpse_job(
         "seed": int(seed),
         "n_evals": int(n_evals),
     }
+    # Only when it changes the map (one glimpse is S1's CanViT donor either way), so the keys
+    # of the t1 runs stay unchanged and a per-t sweep reuses them.
+    if map_fit == "per_t" and int(n_glimpses) != 1:
+        job["map_fit"] = "per_t"
     job["key"] = job_key(job)
     return job
+
+
+def map_donor(job: dict) -> str:
+    """The donor whose cache the job's map is fitted on."""
+    from pkw.run.common import canvas_donor
+
+    if job.get("map_fit") == "per_t":
+        return canvas_donor(job["order"], job["n_glimpses"])
+    return "canvit"
 
 
 def run(
@@ -119,6 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--planner", choices=["cem", "mpc_cem"], default="cem")
     p.add_argument("--seed", type=int, default=99)
     p.add_argument("--glimpse-seed", type=int, default=0)
+    p.add_argument("--map-fit", choices=["t1", "per_t"], default="t1")
     p.add_argument("--n-evals", type=int, default=5)
     p.add_argument("--ckpt-base", required=True)
     p.add_argument("--data-dir", required=True)
@@ -132,10 +159,18 @@ def main(argv: list[str] | None = None) -> int:
     from pkw.run.maps import get_map
 
     job = glimpse_job(
-        a.task, a.order, a.n_glimpses, a.map, a.planner, a.seed, a.n_evals, a.glimpse_seed
+        a.task,
+        a.order,
+        a.n_glimpses,
+        a.map,
+        a.planner,
+        a.seed,
+        a.n_evals,
+        a.glimpse_seed,
+        map_fit=a.map_fit,
     )
     guard_test_once(job, force=a.force)
-    m, meta = get_map(a.task, "canvit", -1, a.map)
+    m, meta = get_map(a.task, map_donor(job), -1, a.map)
     enc = build_canvas_encoder(a.order, a.n_glimpses, seed=a.glimpse_seed, device=a.device)
     out = make_run_dir({**job, "map_meta": meta}, run_id=a.run_id)
     res = run(job, a.ckpt_base, out, enc, m, map_meta=meta)

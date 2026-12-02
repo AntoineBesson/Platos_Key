@@ -14,6 +14,13 @@ phases:
       order: [c2f]
       n_glimpses: [1, 2, 4, 8, 16]
       seed: [99, 100, 101, 102]
+  - name: pilot_per_t            # same as pilot, each t mapped with a map fitted on t-glimpse
+    overrides: {map_fit: per_t}  # canvases (the t1 map loses success as glimpses are added)
+    grid:
+      task: [pusht]
+      order: [c2f]
+      n_glimpses: [1, 2, 4, 8, 16]
+      seed: [99, 100, 101, 102]
   - name: orders                 # all three orders, 50 episodes per point, PushT and Wall
     grid:
       task: [pusht, wall]

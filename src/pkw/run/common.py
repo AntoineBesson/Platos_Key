@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -31,6 +32,21 @@ MODEL_IDS = {
     "canvit": "canvit_vitb16",
 }
 RECIPIENT = "dinov2"
+
+_CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)$")
+
+
+def canvas_donor(order: str, n_glimpses: int) -> str:
+    """Name of the CanViT canvas after ``n_glimpses`` glimpses in ``order``, as a donor for
+    caching and map fitting (E2 per-glimpse-count maps). One glimpse is S1's CanViT donor."""
+    return "canvit" if int(n_glimpses) == 1 else f"canvit_{order}_t{int(n_glimpses)}"
+
+
+def parse_canvas_donor(name: str) -> tuple[str, int] | None:
+    """(order, n_glimpses) for a ``canvas_donor`` name, else None."""
+    m = _CANVAS_DONOR.match(name)
+    return (m.group(1), int(m.group(2))) if m else None
+
 
 # DINO-WM task name -> (checkpoint folder under outputs/, dataset folder under DATASET_DIR,
 #                       plan config of the closed-loop setting).

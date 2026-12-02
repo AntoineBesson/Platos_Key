@@ -90,12 +90,22 @@ def task_seconds(group: list[dict]) -> tuple[float, float]:
     return lo, hi
 
 
+def _cache_factor(enc: str) -> float:
+    """Encoding cost relative to DINOv2; a CanViT canvas after n glimpses runs n glimpses."""
+    from pkw.run.common import parse_canvas_donor
+
+    parsed = parse_canvas_donor(enc)
+    if parsed:
+        return DONOR_FACTOR["canvit"] * parsed[1]
+    return DONOR_FACTOR.get(enc, 1.05)
+
+
 def prep_seconds(prep: dict) -> float:
     """Caching missing splits plus fitting maps, for one env."""
     s = STARTUP_S
     for split, encs in prep["missing"].items():
         frames = 5000 if split == "fit" else 1000
-        f = {e: DONOR_FACTOR.get(e, 1.05) for e in encs}
+        f = {e: _cache_factor(e) for e in encs}
         s += sum(frames * CACHE_S_PER_FRAME * f[e] for e in encs)  # one pass caches all layers
     s += sum(FIT_S.get(m, 10) for _, _, m in prep["triples"])
     return s
@@ -111,10 +121,15 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
             {"task": j["task"], "donors": set(), "layers": set(), "maps": set(), "triples": set()},
         )
         if j.get("map") != "identity":
-            p["donors"].add(j["donor"])
+            donor = j["donor"]
+            if j.get("exp") == "e2_glimpse":
+                from pkw.run.e2_glimpse import map_donor
+
+                donor = map_donor(j)
+            p["donors"].add(donor)
             p["layers"].add(int(j.get("layer", -1)))
             p["maps"].add(j["map"])
-            p["triples"].add((j["donor"], int(j.get("layer", -1)), j["map"]))
+            p["triples"].add((donor, int(j.get("layer", -1)), j["map"]))
     out = []
     for t, p in sorted(by_task.items()):
         if not p["donors"]:
@@ -186,6 +201,8 @@ def job_argv(job: dict) -> list[str]:
             str(job["n_evals"]),
             "--glimpse-seed",
             str(job.get("glimpse_seed", 0)),
+            "--map-fit",
+            job.get("map_fit", "t1"),
         ]
     raise KeyError(job["exp"])
 
@@ -206,6 +223,26 @@ def prep_argv(p: dict) -> list[str]:
     ]
 
 
+def _canonical(jobs: list[dict]) -> list[dict]:
+    """E2 jobs keyed exactly as pkw.run.e2_glimpse keys them (a per-t map at one glimpse is
+    the t1 map, so that job is the t1 job), duplicates dropped."""
+    out, seen = [], set()
+    for j in jobs:
+        if (
+            j.get("exp") == "e2_glimpse"
+            and j.get("map_fit") == "per_t"
+            and int(j["n_glimpses"]) == 1
+        ):
+            from pkw.run.common import job_key
+
+            j = {k: v for k, v in j.items() if k not in ("map_fit", "key")}
+            j["key"] = job_key(j)
+        if j["key"] not in seen:
+            seen.add(j["key"])
+            out.append(j)
+    return out
+
+
 def build(
     exp: str,
     phases: list[str] | None = None,
@@ -213,7 +250,7 @@ def build(
     cache_root: Path | None = None,
 ) -> dict:
     cfg = load_exp_config(exp)
-    jobs = expand_jobs(cfg, phases)
+    jobs = _canonical(expand_jobs(cfg, phases))
     done = completed(cfg["exp"], results)
     todo = [j for j in jobs if j["key"] not in done]
     groups = group_jobs(todo, cfg.get("group_by"))

@@ -86,6 +86,45 @@ def cache_command(
     return cmd
 
 
+def _cache_and_fit(a, triples) -> None:
+    """Cache what ``triples`` (donor, layer, map) need, then fit and save their maps."""
+    if not triples:
+        return
+    pairs = sorted({(d, L) for d, L, _ in triples})
+    donors = sorted({d for d, _ in pairs})
+    for split, encs in missing_caches(a.task, donors, [], pairs=pairs).items():
+        for enc, layers in encs.items():
+            cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
+            log.info("cache: %s", " ".join(cmd))
+            if not a.dry_run:
+                subprocess.run(cmd, check=True)
+    if a.dry_run:
+        return
+    from pkw.run.maps import get_map
+
+    for donor, L, m in triples:
+        if m == "identity":
+            continue
+        _, meta = get_map(
+            a.task,
+            donor,
+            L,
+            m,
+            **({"train": {"device": a.device}} if m in ("learned_linear", "mlp") else {}),
+        )
+        g = meta["geometry"]
+        log.info(
+            "%s %s L%d %s: val residual %.3f, retrieval %.3f of %d",
+            a.task,
+            donor,
+            L,
+            m,
+            g["val_residual"],
+            g["retrieval_top1"],
+            g["retrieval_gallery"],
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--task", choices=sorted(TASKS), required=True)
@@ -110,38 +149,29 @@ def main(argv: list[str] | None = None) -> int:
         if a.pairs
         else [(d, L, m) for d in a.donors for L in a.layers for m in a.maps]
     )
-    pairs = sorted({(d, L) for d, L, _ in triples})
-    for split, encs in missing_caches(a.task, a.donors, a.layers, pairs=pairs).items():
-        for enc, layers in encs.items():
-            cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
-            log.info("cache: %s", " ".join(cmd))
-            if not a.dry_run:
-                subprocess.run(cmd, check=True)
-    if a.dry_run:
-        return 0
-    from pkw.run.maps import get_map
+    from pkw.run.common import parse_canvas_donor
+    from pkw.run.maps import cache_file, map_path
 
-    for donor, L, m in triples:
-        if m == "identity":
+    # CanViT canvases after t glimpses (E2 per-t maps) are big (1,024 dims) and only feed their
+    # map: cache, fit and delete them one donor at a time, so the home quota holds one at most.
+    canvas = sorted({d for d, _, _ in triples if parse_canvas_donor(d)})
+    rest = [t for t in triples if t[0] not in canvas]
+    _cache_and_fit(a, rest)
+    for d in canvas:
+        mine = [t for t in triples if t[0] == d]
+        if all(map_path(a.task, d, L, m).exists() for _, L, m in mine):
+            log.info("%s: maps exist, nothing to cache", d)
             continue
-        _, meta = get_map(
-            a.task,
-            donor,
-            L,
-            m,
-            **({"train": {"device": a.device}} if m in ("learned_linear", "mlp") else {}),
-        )
-        g = meta["geometry"]
-        log.info(
-            "%s %s L%d %s: val residual %.3f, retrieval %.3f of %d",
-            a.task,
-            donor,
-            L,
-            m,
-            g["val_residual"],
-            g["retrieval_top1"],
-            g["retrieval_gallery"],
-        )
+        _cache_and_fit(a, mine)
+        if not a.dry_run:
+            for L in sorted({L for _, L, _ in mine}):
+                for split in SPLITS:
+                    f = cache_file(d, L, a.task, split)
+                    if f.exists():
+                        log.info(
+                            "removing %s (%d MB): its maps are fitted", f, f.stat().st_size >> 20
+                        )
+                        f.unlink()
     return 0
 
 
