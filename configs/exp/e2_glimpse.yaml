@@ -1,10 +1,11 @@
-# E2: plan from a CanViT canvas after t glimpses, rotated with the E1 CanViT map (fresh canvas
-# per encoded image). Needs S4 (pkw.active) and the CanViT maps from E1 prep.
+# E2: plan from a CanViT canvas after t glimpses, mapped with the E1 CanViT map (fresh canvas
+# per encoded image). Map: ridge, the best map type on PushT and Wall in the E1 week-3 table (2026-12-02;
+# rotation planned at 0.00 to 0.04 on PushT, so a rotation pilot would read zero at every t). Needs S4 (pkw.active) and the CanViT maps from E1 prep.
 # Job fields must match pkw.run.e2_glimpse.glimpse_job exactly.
 exp: e2_glimpse
 partition: P100
 group_by: [task, order, n_glimpses]   # one array task runs all seeds of a config (donor loaded once)
-defaults: {donor: canvit, layer: -1, map: procrustes, mode: fresh, glimpse_seed: 0,
+defaults: {donor: canvit, layer: -1, map: ridge, mode: fresh, glimpse_seed: 0,
            planner: cem, n_evals: 5}
 phases:
   - name: pilot                  # PushT, C2F, 20 episodes per t: where does the curve saturate?
@@ -13,9 +14,17 @@ phases:
       order: [c2f]
       n_glimpses: [1, 2, 4, 8, 16]
       seed: [99, 100, 101, 102]
-  - name: orders                 # all three orders, 50 episodes per point, PushT and Wall
+  - name: pilot_per_t            # same as pilot, each t mapped with a map fitted on t-glimpse
+    overrides: {map_fit: per_t}  # canvases (the t1 map loses success as glimpses are added)
     grid:
+      task: [pusht]
+      order: [c2f]
+      n_glimpses: [1, 2, 4, 8, 16]
+      seed: [99, 100, 101, 102]
+  - name: orders                 # all three orders, 50 episodes per point, PushT and Wall;
+    overrides: {map_fit: per_t}  # one map per (order, t) (pilot_per_t, 2 Dec); t = 16 dropped:
+    grid:                        # every pixel is seen by t = 8 and the pilot gained nothing
       task: [pusht, wall]
       order: [c2f, eg_c2f, random]
-      n_glimpses: [1, 2, 4, 8, 16]
+      n_glimpses: [1, 2, 4, 8]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]

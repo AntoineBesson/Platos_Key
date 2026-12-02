@@ -284,7 +284,7 @@ def quick_plots(exp: str, rows: list[dict], out: Path) -> list[Path]:
             [
                 " ".join(
                     str(r.get(k))
-                    for k in ("task", "donor", "map", "order", "n_glimpses")
+                    for k in ("task", "donor", "map", "map_fit", "order", "n_glimpses")
                     if r.get(k) is not None
                 )
                 for r in rs
@@ -313,7 +313,17 @@ def main(argv: list[str] | None = None) -> int:
     else:
         fields = ("task", "donor", "layer", "map", "planner")
         if a.exp == "e2_glimpse":
-            fields = ("task", "donor", "layer", "map", "order", "n_glimpses", "mode", "planner")
+            fields = (
+                "task",
+                "donor",
+                "layer",
+                "map",
+                "map_fit",
+                "order",
+                "n_glimpses",
+                "mode",
+                "planner",
+            )
         rows = summarize_plan(a.exp, a.results, group_fields=fields)
         extra = {"geometry_vs_function": geometry_vs_function(rows)} if a.exp == "e1_plan" else {}
     csv_p = write_csv(rows, out / "summary.csv")

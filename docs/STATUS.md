@@ -90,14 +90,15 @@ One block per session. Each session updates its own block at the end of every ru
   - H1 not met by rotation. Ridge is partial: dinov3 ridge retention 0.90 on Wall (0.54 vs 0.60, 50 episodes) and 0.44 on PushT (0.38 vs 0.86, 50 episodes). PointMaze is uninformative (shuffled floor 0.90 with dinov3, 20 episodes).
   - RQ2: retrieval top-1 and val residual track planning success (|Spearman| 0.75 to 1.00, 8 configs per task); CKA and mKNN do not.
   - H3: the swapped / native MSE ratio falls with horizon on PushT and Wall, so swap error does not compound; the loss sits at the encoder interface.
-- GPU hours so far: smoke 0.8, week-3 44.9, e1_probe 0.05 (job 1131718 crashed: per-pixel one-hot in `patch_labels`, 317 GB; fixed with chunked bincount, rerun needs a go).
+- GPU hours so far: smoke 0.8, week-3 44.9, e1_probe 0.05 (job 1131718, crashed on a 317 GB one-hot, fixed) + 0.49 (job 1132145). Total 46.2.
+- e1_probe (2,000 ADE20K val images): DINOv3 rotation keeps 0.95 [0.93, 0.97] of native mIoU and ridge 0.77; SigLIP 2 rotation 0.56, ridge 0.37; floors 0.01 to 0.02. Rotation wins on segmentation while ridge wins on planning, consistent with (not proof of) geometry transferring through a rotation while planning needs more. For S6: maps are refit on ADE20K, so the comparison is per map type, not per fitted map.
 - Blocked: nothing in code. Cluster runs wait for Antoine's go.
 - Next:
   1. Done: week-3 phases.
-  2. `e1_probe` (segmentation stitching on ADE20K, `scripts/cluster/e1_probe.sh`, about 1 GPU hour plus a 0.9 GB download): after the week-3 block, with Antoine's go.
+  2. Done: `e1_probe` (job 1132145).
   3. Note for S6 (report): Antoine wants the report to state the difference between function (world model, planning: dynamics, compounding error, action ranking) and geometry (retrieval, mKNN, CKA, segmentation); see DECISIONS 2026-12-01. Put e1_probe retention next to e1_plan retention for the same maps.
   4. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
-  5. After S4 merges: `e2_glimpse` pilot.
+  5. S4 merged (PR #5). Before any E2 job, in the same approved block: the S4 real-weight check `PKW_WEIGHTS=1 uv run --no-sync pytest -q -s tests/active/test_weights_active.py` (about 5 GPU min, downloads CanViT-B and the ADE20K canvas probe; confirms the probe repo name eg_c2f loads, else pass `probe_repo=` to `build_canvas_encoder`). Then the `e2_glimpse` pilot.
 
 ## S6 Report
 
