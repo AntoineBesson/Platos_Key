@@ -9,10 +9,10 @@ Output: `main.pdf` (not committed).
 | File | Content | State (3 Dec 2026) |
 | --- | --- | --- |
 | `main.tex`, `macros.tex` | Document, notation, `\stub`, `\todo` and `\placeholder` macros | Done |
-| `sections/01_introduction.tex` | Introduction, RQ1 to RQ4, contributions, Figure 1 | Draft |
+| `sections/01_introduction.tex` | Introduction, RQ1 to RQ5, positioning, contributions, Figure 1 | Draft, round 2 |
 | `sections/02_related_work.tex` | Outline with the references for each paragraph | Stub |
-| `sections/03_method.tex` | Recipient, function vs geometry, donors, maps, CanViT canvas | Draft |
-| `sections/04_experiments.tex` | Tasks, splits, E0, E1, readout tests, E2, statistics, hypotheses, deviations, compute | Draft |
+| `sections/03_method.tex` | Recipient, function vs geometry (2x2 taxonomy), donors, maps, CanViT canvas | Draft, round 2 |
+| `sections/04_experiments.tex` | Tasks, splits, E0, E1, readout tests, E2 (open and closed loop), E3, controls after review, statistics, hypotheses, deviations, compute | Draft, round 2 |
 | `sections/05_results.tex` | Subsections and figure placeholders (what each figure shows, which file it comes from) | Stub |
 | `sections/06_discussion.tex`, `07_conclusion.tex` | Planned points | Stub |
 | `sections/A_appendix.tex` | Recipient spec (done), map hyperparameters and run index (stubs) | Partial |
@@ -22,3 +22,20 @@ Output: `main.pdf` (not committed).
 Rules for the next rounds: no number without its episode count and interval (CLAUDE.md rule 9),
 results figures are built from `results/` on the cluster, and every `\todo` and `\stub` is gone
 before submission (`grep -rn 'todo\|stub' sections`).
+
+## Open TODOs in the written sections (round 2, 3 Dec 2026)
+
+Cluster time for these is allocated later (Antoine, 3 Dec 2026); they stay open until the report is completed.
+
+| Where | What |
+| --- | --- |
+| 01 contributions | Read `mrtanke/dino-wm-representation-study` and redo the CanViT search before claiming "first" |
+| 04.2 | Fix the planning-val seeds |
+| 04.4 | Floors for V-JEPA 2 and CanViT, or keep the limit |
+| 04.4 | Rollouts against mapped targets; ranking with full and proprio-only cost (rollout rerun) |
+| 04.4 | PushT object-mask readout with the E1 maps |
+| 04.5 | Closed-loop E2 map choice on planning val |
+| 04.6 | E3: IntPhys download size, tubelet pairing |
+| 04.7 | Status of controls (a) to (i): noise calibration, positive control, donor ceiling, WM-trained map, E2 low-res and floor, floors, rollouts, masks, cross-domain |
+| 04.10 | Middle-layer sweep |
+| 04.11 | GPU-hour totals |

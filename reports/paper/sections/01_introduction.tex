@@ -44,11 +44,29 @@ cross-entropy method (CEM) and model predictive control (MPC). We keep its encod
 predictor and planner frozen and replace the \dinotwo{} encoder with a \emph{donor}:
 \dinothree{}~\cite{simeoni2025dinov3}, \siglip{}~\cite{tschannen2025siglip2},
 \vjepa{}~\cite{assran2025vjepa2} or \canvit{}~\cite{berreby2026canvit}. A map fitted on
-paired frames carries the donor's patch tokens into \dinotwo{} space
+paired frames from the task carries the donor's patch tokens into \dinotwo{} space
 (\cref{fig:pipeline}). The maps range from the Plato's Key rotation plus scale, through
-ridge regression, to small trained networks, and every comparison includes two floors: a
-random rotation and a rotation fitted on shuffled pairs. Nothing in the world model is
-retrained.
+ridge regression, to small trained networks, and the two main donors are compared with two
+floors: a random rotation and a rotation fitted on shuffled pairs. Nothing in the world model
+is retrained. Because each map is fitted on frames of the task, the question we answer is
+whether representations are interchangeable \emph{given a map fitted in domain}, not whether
+one map works for every task.
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/pipeline}
+  \caption{\textbf{Encoder swap into a frozen world model.} Top: the native path, where
+    \dinotwo{} encodes each frame into a $14\times14$ grid of 384-dimensional patch tokens that
+    the \dinowm{} predictor and planner consume. Middle (E1): a donor encoder replaces
+    \dinotwo{}, and a map $\mapf$ fitted on paired frames carries its tokens into \dinotwo{}
+    space. Bottom (E2): the donor is \canvit{}, whose canvas is built from $t$ glimpses of the
+    frame and mapped with a map fitted on canvases after $t$ glimpses. The predictor, the
+    proprioceptive and action embeddings, the planning cost and the planner are the same
+    frozen components in all three paths. Every frame the planner encodes, including the
+    goal, goes through the same path.}
+  \label{fig:pipeline}
+\end{figure}
+
 
 \paragraph{Active vision.} The last donor, \canvit{}, is an active-vision model: it builds a
 scene canvas from a sequence of glimpses. If its canvas can be mapped into \dinotwo{} space,
@@ -83,25 +101,37 @@ their latents, and stitch the predictor layers of two separately trained world m
 trained MLP adapters. Our test is different in what is held fixed and what is fitted: a
 single world model stays frozen, only the encoder is replaced, and the bridge is a
 closed-form map fitted on paired frames, with trained maps as a comparison rather than the
-default. We also use newer encoders, add an active-vision donor, and pair every planning
+default; our trained maps are the closest analogue to their adapters. We also use newer encoders, add an active-vision donor, and pair every planning
 number with geometric and readout tests of the same map types. Zhang and
 Li~\cite{zhang2026arcbench} show that closed-loop replanning can hide a latent world model
 that ranks actions badly; this is why our main planning runs are open loop and why we
-measure action ranking directly.
+measure action ranking directly. Alrasheed et al.~\cite{alrasheed2026planninglimits} find that
+such rankings hold only a few steps beyond the imagined horizon, which bounds the tasks on
+which our results apply.
+
+The maps themselves are not new. Ridge is a closed-form affine stitching layer, and affine
+stitching layers between networks go back to Lenc and Vedaldi~\cite{lenc2015equivariance},
+with later work on what stitching says about similarity~\cite{bansal2021stitching,
+csiszarik2021similarity}. What is new is where the stitch goes, the encoder slot of a frozen
+world model, and what is measured: planning, rollouts and action ranking, next to the static
+tests used so far.
 
 \paragraph{Contributions.}
 \begin{itemize}[leftmargin=*,itemsep=2pt]
   \item A protocol for testing whether vision representations are interchangeable
-    \emph{functionally}, inside a frozen latent world model, with fit, validation and test
-    splits kept apart, a native ceiling, two floors per donor, and a check for tasks that can
-    be solved without the visual tokens (\cref{sec:method,sec:protocol}).
-  \item A comparison of map families, from rotation plus scale to a two-layer MLP, across four
-    donors and three tasks, measured by planning success, open-loop rollout error and action
-    ranking.
-  \item Paired geometric and functional tests of the same map types: retrieval, neighbourhood
-    agreement and CKA; a semantic segmentation readout on ADE20K; a pose readout on \pusht{};
-    and planning. This separates what a map keeps from what a world model needs.
-  \item The first attempt, to our knowledge, at planning with a latent world model from an
+    \emph{functionally}, inside a frozen latent world model, with a native ceiling, two floors,
+    a check for tasks that can be solved without the visual tokens, and an explicit list of the
+    choices made on evaluation episodes (\cref{sec:method,sec:protocol}).
+  \item A comparison of map families, from rotation plus scale to a two-layer MLP, for two donors
+    (\dinothree{}, \siglip{}) on the two tasks where floors fail (\pusht{}, \wall{}), with
+    rotation and ridge for two more donors (\vjepa{}, \canvit{}), measured by planning success,
+    open-loop rollout error and action ranking.
+  \item Tests of the same map types along two axes, what is read (coarse content or precise
+    state) and who reads it (a static head or the world model): retrieval, neighbourhood
+    agreement and CKA; semantic segmentation on ADE20K; a pose readout on \pusht{}; and
+    planning (\cref{tab:taxonomy}).
+  \item To our knowledge \todo{re-check: read the \texttt{mrtanke/dino-wm-representation-study}
+    repository and redo the \canvit{} search before submission}, the first attempt at planning with a latent world model from an
     active-vision canvas, as a function of the number and order of glimpses, with the canvas
     rebuilt for every frame or kept across replanning rounds.
   \item The same swap test on a second kind of world-model use, intuitive physics with a
@@ -114,17 +144,3 @@ distinction between function and geometry, the donors and the maps. \Cref{sec:pr
 describes the experiments and statistics. \Cref{sec:results,sec:discussion} report and
 discuss the results.
 
-\begin{figure}[t]
-  \centering
-  \resizebox{\linewidth}{!}{\input{figures/pipeline}}
-  \caption{\textbf{Encoder swap into a frozen world model.} Top: the native path, where
-    \dinotwo{} encodes each frame into a $14\times14$ grid of 384-dimensional patch tokens that
-    the \dinowm{} predictor and planner consume. Middle (E1): a donor encoder replaces
-    \dinotwo{}, and a map $\mapf$ fitted on paired frames carries its tokens into \dinotwo{}
-    space. Bottom (E2): the donor is \canvit{}, whose canvas is built from $t$ glimpses of the
-    frame and mapped with a map fitted on canvases after $t$ glimpses. The predictor, the
-    proprioceptive and action embeddings, the planning cost and the planner are the same
-    frozen components in all three paths. Every frame the planner encodes, including the
-    goal, goes through the same path.}
-  \label{fig:pipeline}
-\end{figure}

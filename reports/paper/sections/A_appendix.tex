@@ -21,6 +21,15 @@ The recipient settings were read from the three released \dinowm{} checkpoints (
   \end{tabular}
 \end{table}
 
+\paragraph{Checkpoints.}
+\begin{itemize}[leftmargin=*,itemsep=0pt]
+  \item \dinotwo{}: \nolinkurl{dinov2_vits14} (torch.hub)
+  \item \dinothree{}: \nolinkurl{facebook/dinov3-vitb16-pretrain-lvd1689m}
+  \item \siglip{}: \nolinkurl{google/siglip2-base-patch16-224}
+  \item \vjepa{}: \nolinkurl{facebook/vjepa2-vitl-fpc64-256}
+  \item \canvit{}: \nolinkurl{canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02}
+\end{itemize}
+
 An identity swap (the recipient used as a donor through the full swap path, with no map)
 reproduces native encodings and 5-step rollouts on one validation trajectory per task, to a
 relative error of about $10^{-6}$ on \pusht{} and \pmaze{} and about $10^{-3}$ on \wall{}, whose

@@ -13,10 +13,13 @@ each, against the published numbers. State whether the E0 gate passed. Time per 
 
 \subsection{E1: planning with a swapped encoder (RQ1)}
 \label{sec:results:e1}
-\stub{Retention table (donor by map by task) with floors and the native ceiling. Mark tasks
-where a floor succeeds as uninformative. Then the MPC runs for the best pair. Verdict on H1.}
+\stub{Retention table (donor by map by task) with floors and the native ceiling, Clopper--Pearson
+intervals, paired differences. Mark tasks where a floor succeeds as uninformative. Then the
+controls of \cref{sec:protocol:controls} that were run (noise calibration, positive control,
+donor-native ceiling), and the MPC runs as conditional on their selection. Verdict on H1 on the
+informative tasks.}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{5.5cm}{Retention bars: planning success of the swapped encoder divided by native
     success, one group per task (\pusht{}, \wall{}, \pmaze{}), bars for each donor (\dinothree{},
@@ -33,7 +36,7 @@ where a floor succeeds as uninformative. Then the MPC runs for the best pair. Ve
 \stub{Error ratio $\rho(k)$ against horizon per task and map; action-ranking agreement. Verdict
 on H3. Link ranking quality to planning success.}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4.5cm}{Left: paired MSE ratio $\rho(k)$ (swapped over native) against
     world-model horizon $k=1$ to $10$ (\wall{}: $1$ to $5$), one line per (donor, map), floors
@@ -50,7 +53,7 @@ on H3. Link ranking quality to planning success.}
 three readouts side by side for the same map types: segmentation retention (geometry), pose
 readout (function, static) and planning retention (function). Verdict on H2.}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4.5cm}{Four panels (retrieval top-1 with gallery size, val relative residual,
     mKNN, CKA) against planning success; one point per (task, donor, map), colour by task,
@@ -60,7 +63,7 @@ readout (function, static) and planning retention (function). Verdict on H2.}
   \label{fig:scatter}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4.5cm}{For each donor (\dinothree{}, \siglip{}) and map (rotation, ridge,
     random orthogonal, shuffled): three bars side by side, ADE20K segmentation mIoU retention
@@ -75,10 +78,12 @@ readout (function, static) and planning retention (function). Verdict on H2.}
 
 \subsection{E2: planning from glimpses (RQ4)}
 \label{sec:results:e2}
-\stub{Success against $t$ and against pixels seen, per order and task; per-$t$ maps against the
-$t=1$ map (pilot). Verdict on H4. Example GIFs.}
+\stub{Success against $t$ and against pixels seen, per order and task; the C2F curve on all
+50 episodes and on seeds 103 to 108 alone (\cref{sec:protocol:e2}); per-$t$ maps against the
+$t=1$ map (pilot, reported as a design step, not as evidence); low-resolution native view and
+shuffled per-$t$ floor if run. Verdict on H4, at $t\le2$ only. Example GIFs.}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4.5cm}{Left: \pusht{} and \wall{} planning success against number of glimpses
     $t\in\{1,2,4,8\}$, one line per order (C2F, EG-C2F, random), native and E1 \canvit{} $t=1$ as
@@ -89,7 +94,7 @@ $t=1$ map (pilot). Verdict on H4. Example GIFs.}
   \label{fig:glimpse-curves}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4cm}{Closed-loop E2: \pusht{} and \wall{} MPC success against total glimpses taken
     over the episode, canvas kept across replanning rounds, against the fresh-canvas open-loop
@@ -99,7 +104,7 @@ $t=1$ map (pilot). Verdict on H4. Example GIFs.}
   \label{fig:glimpse-closed}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{3.5cm}{Film strip from one \pusht{} episode planned from a C2F canvas: env frames
     at each planning step with the glimpse boxes overlaid, start and goal frames at the ends,
@@ -114,7 +119,7 @@ $t=1$ map (pilot). Verdict on H4. Example GIFs.}
 donors and floors, per physical law, with retained margin above chance and intervals over clip
 sets. Verdict on H5.}
 
-\begin{figure}[t]
+\begin{figure}[tbp]
   \centering
   \placeholder{4cm}{Bars per IntPhys block (object permanence, shape constancy, continuity):
     pairwise accuracy of native \vjepa{}, mapped donors (rotation, ridge) and floors, chance line
