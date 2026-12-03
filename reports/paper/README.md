@@ -4,7 +4,7 @@ LaTeX source of the short arXiv note (handoff, publication plan). Owned by sessi
 
 Build: `make` (needs pdflatex, bibtex and latexmk; on Debian or Ubuntu:
 `apt-get install texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-science latexmk`).
-Output: `main.pdf` (not committed).
+Output: `main.pdf`, committed so the draft can be read on GitHub; rebuild and commit it with every source change.
 
 | File | Content | State (3 Dec 2026) |
 | --- | --- | --- |
