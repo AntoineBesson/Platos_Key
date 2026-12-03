@@ -101,7 +101,11 @@ One block per session. Each session updates its own block at the end of every ru
 
 ## S6 Report
 
-- Not started. First E1 results are in (S5 block, docs/EXPERIMENTS.md).
+- Done (3 Dec 2026, no GPU): `reports/paper/`, LaTeX skeleton of the arXiv note with every section in place. Written: Introduction (RQ1 to RQ4, function vs geometry framing, positioning against arXiv 2608.23720 and 2609.05461), Method (recipient, function vs geometry, donors, maps, CanViT canvas) and Experimental protocol (splits, E0, E1, readout tests, E2, statistics, hypotheses, deviations). References in `refs.bib`; 2026 entries checked on arXiv. Two TikZ method figures. Results, Discussion, Conclusion, Related work and Abstract are stubs; results figures are placeholders that name the summary file on the cluster. `make` in `reports/paper` builds a 16-page PDF with no warnings.
+- Corrections found while drafting: arXiv 2609.05461's title is "Do Latent World Models Really Select the Right Actions?" (ARC-Bench is its benchmark). The "Content-Geometry Tradeoff" entry (arXiv 2611.35007) in docs/LITERATURE.md was not found in one web search on 3 Dec 2026 and is not cited until someone checks it.
+- Open `\todo`s that need Antoine or later runs: whether H1 to H4 thresholds were frozen, whether the E2 closed-loop variant and E3 are in, the middle-layer sweep, total GPU hours.
+- Next: adversarial review of the draft, then Results from `results/*/summary.csv` once the current block ends, then figures and blog post 1.
+- GPU hours: 0.
 
 ## Change requests for `src/pkw/types.py`
 

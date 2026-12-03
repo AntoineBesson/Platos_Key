@@ -1,0 +1,24 @@
+# S6 report: arXiv note draft
+
+LaTeX source of the short arXiv note (handoff, publication plan). Owned by session S6.
+
+Build: `make` (needs pdflatex, bibtex and latexmk; on Debian or Ubuntu:
+`apt-get install texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended texlive-science latexmk`).
+Output: `main.pdf` (not committed).
+
+| File | Content | State (3 Dec 2026) |
+| --- | --- | --- |
+| `main.tex`, `macros.tex` | Document, notation, `\stub`, `\todo` and `\placeholder` macros | Done |
+| `sections/01_introduction.tex` | Introduction, RQ1 to RQ4, contributions, Figure 1 | Draft |
+| `sections/02_related_work.tex` | Outline with the references for each paragraph | Stub |
+| `sections/03_method.tex` | Recipient, function vs geometry, donors, maps, CanViT canvas | Draft |
+| `sections/04_experiments.tex` | Tasks, splits, E0, E1, readout tests, E2, statistics, hypotheses, deviations, compute | Draft |
+| `sections/05_results.tex` | Subsections and figure placeholders (what each figure shows, which file it comes from) | Stub |
+| `sections/06_discussion.tex`, `07_conclusion.tex` | Planned points | Stub |
+| `sections/A_appendix.tex` | Recipient spec (done), map hyperparameters and run index (stubs) | Partial |
+| `figures/pipeline.tex`, `figures/glimpses.tex` | TikZ method diagrams, no data | Done |
+| `refs.bib` | References; 2026 entries checked against arXiv on 3 Dec 2026 | Done |
+
+Rules for the next rounds: no number without its episode count and interval (CLAUDE.md rule 9),
+results figures are built from `results/` on the cluster, and every `\todo` and `\stub` is gone
+before submission (`grep -rn 'todo\|stub' sections`).

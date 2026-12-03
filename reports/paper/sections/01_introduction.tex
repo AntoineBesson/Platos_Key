@@ -1,0 +1,119 @@
+\section{Introduction}
+\label{sec:intro}
+
+Vision models trained with different data, objectives and architectures seem to converge on
+similar representations of the world. The Platonic representation hypothesis states this as
+a claim about geometry: as models grow, the distances they assign between inputs come to
+agree~\cite{huh2024platonic}. Recent work makes the claim sharper and more practical. Hidden
+states of one language model can be moved into another with a single rotation and a global
+scale, fitted in closed form, and the recipient can then use them to answer factual
+questions~\cite{hazy2026platoskey}. Related results show agreement up to a rotation in the
+Jacobian space of language and vision models~\cite{murphy2026jacobian}, and a proof that
+joint-embedding predictive architectures (JEPAs) trained with good views learn the same
+representation up to a rotation~\cite{balestriero2026prh}. Closed-form maps between latent
+spaces have also been used to stitch encoders to decoders without
+training~\cite{maiorca2023lst,moschella2023relative}.
+
+Most of this evidence about vision encoders is geometric. Retrieval of the paired image,
+mutual nearest neighbours, CKA and linear probes all ask whether a mapped representation
+still says \emph{what is where} in a single image. This paper asks a functional question
+instead: if we move one encoder's features into another encoder's space, can a model that
+was trained only on the second encoder still \emph{use} them to predict and to act? We test
+this on latent world models, where the use is demanding in three ways that a static readout
+is not.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{State precision.} Planning succeeds only if the latent encodes the exact pose of
+    the objects that matter (for \pusht{}, the agent and block positions and the block angle,
+    within tight tolerances). A probe for semantic classes can succeed with a much coarser code.
+  \item \textbf{Dynamics.} The world model's predictor rolls the latent forward under actions.
+    A map error at the input can be amplified by the predictor over the horizon, or damped if
+    the predictor pulls latents back toward the states it was trained on.
+  \item \textbf{Ranking.} The planner compares many imagined futures by their latent distance
+    to a goal. A map that keeps each future roughly right but distorts the distances between
+    them can make the planner choose the wrong action~\cite{zhang2026arcbench}.
+\end{enumerate}
+We refer to these requirements as \emph{function}, and to the properties measured by
+retrieval, neighbourhood agreement and dense semantic readouts as \emph{geometry}. A map can
+preserve geometry and still break function. The opposite is also possible: a task can be
+solved for reasons that have nothing to do with the map. \Cref{sec:method:function} makes
+the distinction precise, and the experiments measure both sides with the same map types.
+
+\paragraph{Setting.} We use \dinowm{}~\cite{zhou2025dinowm}, a latent world model that
+predicts future \dinotwo{}~\cite{oquab2024dinov2} patch tokens and plans with the
+cross-entropy method (CEM) and model predictive control (MPC). We keep its encoder slot,
+predictor and planner frozen and replace the \dinotwo{} encoder with a \emph{donor}:
+\dinothree{}~\cite{simeoni2025dinov3}, \siglip{}~\cite{tschannen2025siglip2},
+\vjepa{}~\cite{assran2025vjepa2} or \canvit{}~\cite{berreby2026canvit}. A map fitted on
+paired frames carries the donor's patch tokens into \dinotwo{} space
+(\cref{fig:pipeline}). The maps range from the Plato's Key rotation plus scale, through
+ridge regression, to small trained networks, and every comparison includes two floors: a
+random rotation and a rotation fitted on shuffled pairs. Nothing in the world model is
+retrained.
+
+\paragraph{Active vision.} The last donor, \canvit{}, is an active-vision model: it builds a
+scene canvas from a sequence of glimpses. If its canvas can be mapped into \dinotwo{} space,
+a world model trained on full views could plan from a few glimpses. We test how planning
+changes with the number of glimpses and with the order in which they are taken, which, to
+our knowledge, has not been tried with any world model.
+
+\paragraph{Research questions.}
+\begin{description}[style=unboxed,leftmargin=0pt,itemsep=2pt,font=\normalfont\bfseries]
+  \item[RQ1 (encoder swap).] Can a frozen \dinowm{} plan with mapped features from
+    \dinothree{}, \siglip{}, \vjepa{} or \canvit{}, and how much of its native success does
+    each map type retain?
+  \item[RQ2 (geometry versus function).] Do geometric scores of a map (retrieval, mutual
+    nearest neighbours, CKA, fit residual) predict planning retention?
+  \item[RQ3 (dynamics).] Does swap error grow with the rollout horizon, and do mapped
+    latents still rank candidate actions the way native latents do?
+  \item[RQ4 (glimpse to plan).] How many \canvit{} glimpses does a mapped canvas need to plan
+    as well as a full view, and does the glimpse order matter?
+\end{description}
+
+\paragraph{Closest work.} Li et al.~\cite{li2026prhwm} train \dinowm{}-style predictors on
+several frozen encoders (\dinotwo{} sizes, SigLIP, MAE, ResNet-18), measure the convergence of
+their latents, and stitch the predictor layers of two separately trained world models with
+trained MLP adapters. Our test is different in what is held fixed and what is fitted: a
+single world model stays frozen, only the encoder is replaced, and the bridge is a
+closed-form map fitted on paired frames, with trained maps as a comparison rather than the
+default. We also use newer encoders, add an active-vision donor, and pair every planning
+number with geometric and readout tests of the same map types. Zhang and
+Li~\cite{zhang2026arcbench} show that closed-loop replanning can hide a latent world model
+that ranks actions badly; this is why our main planning runs are open loop and why we
+measure action ranking directly.
+
+\paragraph{Contributions.}
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item A protocol for testing whether vision representations are interchangeable
+    \emph{functionally}, inside a frozen latent world model, with fit, validation and test
+    splits kept apart, a native ceiling, two floors per donor, and a check for tasks that can
+    be solved without the visual tokens (\cref{sec:method,sec:protocol}).
+  \item A comparison of map families, from rotation plus scale to a two-layer MLP, across four
+    donors and three tasks, measured by planning success, open-loop rollout error and action
+    ranking.
+  \item Paired geometric and functional tests of the same map types: retrieval, neighbourhood
+    agreement and CKA; a semantic segmentation readout on ADE20K; a pose readout on \pusht{};
+    and planning. This separates what a map keeps from what a world model needs.
+  \item The first attempt, to our knowledge, at planning with a latent world model from an
+    active-vision canvas, as a function of the number and order of glimpses.
+  \item Code, configs and run logs for every number in the paper.\footnote{\url{https://github.com/AntoineBesson/Platos_Key}}
+\end{itemize}
+
+\Cref{sec:related} reviews related work. \Cref{sec:method} defines the setting, the
+distinction between function and geometry, the donors and the maps. \Cref{sec:protocol}
+describes the experiments and statistics. \Cref{sec:results,sec:discussion} report and
+discuss the results.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/pipeline}}
+  \caption{\textbf{Encoder swap into a frozen world model.} Top: the native path, where
+    \dinotwo{} encodes each frame into a $14\times14$ grid of 384-dimensional patch tokens that
+    the \dinowm{} predictor and planner consume. Middle (E1): a donor encoder replaces
+    \dinotwo{}, and a map $\mapf$ fitted on paired frames carries its tokens into \dinotwo{}
+    space. Bottom (E2): the donor is \canvit{}, whose canvas is built from $t$ glimpses of the
+    frame and mapped with a map fitted on canvases after $t$ glimpses. The predictor, the
+    proprioceptive and action embeddings, the planning cost and the planner are the same
+    frozen components in all three paths. Every frame the planner encodes, including the
+    goal, goes through the same path.}
+  \label{fig:pipeline}
+\end{figure}

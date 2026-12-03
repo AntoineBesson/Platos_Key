@@ -1,0 +1,225 @@
+\section{Method}
+\label{sec:method}
+
+\subsection{Recipient world model}
+\label{sec:method:wm}
+
+\dinowm{}~\cite{zhou2025dinowm} encodes each observation with a frozen
+\dinotwo{}~\cite{oquab2024dinov2} ViT-S/14 into the patch tokens after the final layer norm
+(\texttt{x\_norm\_patchtokens}): frames are scaled to $224$ pixels, resized to $196$ pixels and
+normalized with mean and standard deviation $0.5$, giving a $14\times14$ grid of
+$384$-dimensional tokens, $\z \in \R^{196\times384}$. No CLS or register token is used. We read
+these settings from the released checkpoints and the code at the pinned commit, and checked
+them by re-encoding frames through our own path (\cref{app:recipient}).
+
+A ViT predictor $\pred$ takes the visual tokens of the last $h$ frames, each token
+concatenated with a $10$-dimensional proprioceptive embedding and a $10$-dimensional action
+embedding, and predicts the visual and proprioceptive latents of the next frame. The history
+is $h=3$ frames for \pusht{} and \pmaze{} and $h=1$ for \wall{}, with a frameskip of $5$
+environment steps per world-model step. Given a start observation $o_0$ and a goal
+observation $o_g$, the planner searches for an action sequence $a_{1:H}$ that minimizes
+\begin{equation}
+  C(a_{1:H}) = \tfrac{1}{|\z|}\norm{\hat{\z}^{\,\mathrm{vis}}_{H} - \enc(o_g)}_2^2
+             + \alpha\,\tfrac{1}{|q|}\norm{\hat q_{H} - q_g}_2^2,
+  \label{eq:cost}
+\end{equation}
+where $\hat{\z}_H$ and $\hat q_H$ are the predicted visual and proprioceptive latents after
+$H$ world-model steps, $\enc$ is the encoder, $q_g$ is the embedded goal proprioception and
+$\alpha=1$. CEM uses horizon $H=5$, $300$ samples, the top $30$ for refitting, and $30$
+iterations. In the MPC variant the first $5$ planned actions are executed and the planner
+starts again from the new observation.
+
+\paragraph{What the swap replaces.} The swap replaces the encoder $\enc$ everywhere it is
+called: the start frames, the goal frame, and every new observation in MPC. It does not touch
+the proprioceptive or action embeddings, the predictor or the planner. The proprioceptive
+input therefore stays native. In a task where the proprioceptive state alone determines
+success, a planner can succeed with uninformative visual tokens; the floors in
+\cref{sec:method:maps} are there to detect this.
+
+\subsection{Function versus geometry}
+\label{sec:method:function}
+
+Let $\enc_t$ be the recipient encoder, $\enc_s$ a donor and $\mapf$ a map from donor tokens to
+recipient tokens. Every test in this paper compares a quantity computed from the native
+tokens $\enc_t(o)$ with the same quantity computed from the mapped tokens
+$\mapf(\enc_s(o))$. The tests differ in what downstream model reads the tokens, and in which
+properties of $\mapf$ they are sensitive to.
+
+\paragraph{Geometric tests} read one image at a time with a static head, or compare the two
+token clouds directly.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \emph{Retrieval}: is the mapped frame closer to its own native frame than to the other
+    frames of a gallery?
+  \item \emph{Mutual nearest neighbours (mKNN)} and \emph{linear CKA}: do the donor and the
+    recipient agree on which frames are similar? Both are computed on the unmapped donor and
+    recipient tokens, so they describe the pair of encoders, not a particular map.
+  \item \emph{Dense readouts}: does a linear head trained on native tokens (here, a semantic
+    segmentation probe on ADE20K) still work on mapped tokens?
+\end{itemize}
+These tests reward a map that keeps the coarse arrangement of the representation: which
+regions belong together, and which images look alike.
+
+\paragraph{Functional tests} feed the mapped tokens to the world model.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \emph{State readout}: does a linear head trained on native tokens still recover the
+    exact pose that defines success (agent and block positions, block angle)? This is a static
+    test, but it reads the quantity the planner must control.
+  \item \emph{Rollouts}: starting from mapped tokens, how far do the predicted latents drift
+    from the native encoding of the true future frames, as a function of the horizon?
+  \item \emph{Action ranking}: given the same candidate action sequences, does the cost
+    \eqref{eq:cost} computed on mapped latents order them as it does on native latents?
+  \item \emph{Planning}: does the planner reach the goal?
+\end{itemize}
+
+The two families can disagree for structural reasons. A map that keeps neighbourhoods but
+adds a small, state-dependent error will look good in retrieval and in a semantic readout,
+because neither needs precise pose. The same error can be large compared with the latent
+distance between two nearby states of the scene, which is the distance the planner relies on
+(\cref{eq:cost}). Conversely, the predictor was trained only on native latents, so it may map
+slightly off-distribution inputs back toward familiar states, and a functional test can
+recover from an error that a static readout would expose. The question of which family a
+map's quality follows is empirical, and RQ2 asks it directly. To compare like with like, we
+apply the same map types (rotation, ridge and the floors) in the geometric and the
+functional tests.
+
+\subsection{Donor encoders and token grids}
+\label{sec:method:donors}
+
+\Cref{tab:encoders} lists the encoders. Each donor applies its own preprocessing to the raw
+RGB frame, and the swap happens on tokens, never on pixels. To pair tokens one to one, we
+choose each donor's input resolution so that its patch grid equals the recipient's
+$14\times14$ grid: $224$ pixels for the patch-16 donors. No token resizing was needed for any
+donor. We use the output of the final block after the model's final norm, drop CLS and
+register tokens, and use the patch tokens only.
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{\textbf{Encoders.} All grids are $14\times14$. Dimensions are those of the tokens
+    the map consumes. \canvit{} is read on its canvas (\cref{sec:method:canvas}).}
+  \label{tab:encoders}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{@{}llllrl@{}}
+    \toprule
+    Role & Model & Checkpoint & Input & Dim. & Training \\
+    \midrule
+    Recipient & \dinotwo{} ViT-S/14~\cite{oquab2024dinov2} & \texttt{dinov2\_vits14} & 196 px & 384 & self-distillation \\
+    Donor & \dinothree{} ViT-B/16~\cite{simeoni2025dinov3} & \texttt{dinov3-vitb16-pretrain-lvd1689m} & 224 px & 768 & self-distillation \\
+    Donor & \siglip{} B/16~\cite{tschannen2025siglip2} & \texttt{siglip2-base-patch16-224} & 224 px & 768 & image--text \\
+    Donor & \vjepa{} ViT-L/16~\cite{assran2025vjepa2} & \texttt{vjepa2-vitl-fpc64-256} & 224 px, 2 frames & 1024 & video JEPA \\
+    Donor & \canvit{}-B/16~\cite{berreby2026canvit} & \texttt{canvitb16-\ldots-dv3b16} & 128 px glimpses & 1024 & distilled from \dinothree{} \\
+    \bottomrule
+  \end{tabular}}
+\end{table}
+
+\vjepa{} encodes clips in tubelets of two frames. We feed each frame duplicated as a static
+two-frame clip, so that every donor sees exactly one observation per encoding.
+
+\subsection{Maps}
+\label{sec:method:maps}
+
+\paragraph{Pairs.} The same frame is encoded by the donor and by the recipient, and each pair
+of tokens at the same grid position is one sample. With $N$ frames this gives
+$n = 196N$ pairs, $\X \in \R^{n\times\dsrc}$ (donor) and $\Y \in \R^{n\times\dtgt}$
+(recipient), with $\dtgt = 384$ and $\dsrc \in \{768, 1024\}$. Column means are $\mu_X$ and
+$\mu_Y$, and $\Xc$, $\Yc$ are the centered matrices. One global map is fitted per (task,
+donor, layer, map type) and shared by all grid positions. Closed-form fits are computed from
+streamed second-moment statistics in float64, so $n$ above one million tokens never forms an
+$n\times\dsrc$ centered matrix.
+
+\paragraph{Rotation plus scale (Procrustes).} Following Plato's Key~\cite{hazy2026platoskey},
+the rotation solves the orthogonal Procrustes problem~\cite{schonemann1966procrustes}:
+\begin{equation}
+  \Xc^\top \Yc = \bm{U}\bm{\Sigma}\bm{V}^\top, \qquad
+  \Rot = \bm{U}\bm{V}^\top \in \R^{\dsrc\times\dtgt}, \qquad
+  \mapf(x) = s\,(x-\mu_X)\,\Rot + \mu_Y .
+  \label{eq:procrustes}
+\end{equation}
+When $\dsrc > \dtgt$, as for every donor here, $\Rot$ is semi-orthogonal and keeps only
+$\dtgt$ directions of the donor space. The Plato's Key scale is
+$s_{\mathrm{H}} = \Fro{\Yc}/\Fro{\Xc}$. Because $\Rot$ discards part of $\Xc$, this ratio
+shrinks the mapped tokens when $\dsrc > \dtgt$, by up to $\sqrt{\dtgt/\dsrc}$ for an isotropic
+donor. We use the norm-matched scale
+\begin{equation}
+  s = \frac{\Fro{\Yc}}{\Fro{\Xc\Rot}},
+  \label{eq:scale}
+\end{equation}
+which equals $s_{\mathrm{H}}$ whenever $\dsrc \le \dtgt$ and makes the mapped tokens as large as
+the native ones. Every fit also logs $s_{\mathrm{H}}$ and the least-squares scale. On a
+synthetic problem $\Y = s\X\Rot + b$ without noise, the fit recovers $\Rot$ and $s$ within
+$10^{-4}$ for $\dsrc<\dtgt$, $\dsrc=\dtgt$ and $\dsrc>\dtgt$ (whitened $\X$ in the last case).
+
+\paragraph{PCA-$k$ rotation.} Both sides are projected onto their top $k$ principal components
+before the Procrustes fit, with $k \in \{64, 128, 256\}$ chosen on validation.
+
+\paragraph{Ridge (affine).} An unconstrained affine map,
+\begin{equation}
+  \W = \bigl(\Xc^\top\Xc + \lambda n \bm{I}\bigr)^{-1}\Xc^\top\Yc, \qquad
+  \mapf(x) = (x-\mu_X)\W + \mu_Y,
+  \label{eq:ridge}
+\end{equation}
+with the per-sample penalty $\lambda \in \{10^{-6}, \ldots, 10^{0}\}$ (seven decades) chosen on
+validation and an unpenalized intercept. Ridge can rescale and shear directions independently,
+which a rotation cannot.
+
+\paragraph{Trained maps.} A learned affine map and a two-layer MLP (hidden width 1024),
+trained with mean squared error and Adam (learning rate $10^{-3}$, batch $4096$ tokens,
+$20$ epochs, fixed seed) on inputs and targets standardized with fit-split statistics. The
+validation residual is logged after each epoch.
+
+\paragraph{Floors.} Two controls test whether any map of the right scale plans:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \emph{Random orthogonal}: a random semi-orthogonal $\Rot$ with the scale rule
+    \eqref{eq:scale}, so the mapped tokens have the right norm and mean but random directions.
+  \item \emph{Shuffled Procrustes}: \cref{eq:procrustes,eq:scale} fitted on pairs where whole
+    frames are shuffled between donor and recipient, so the map learns the marginal statistics
+    of the two clouds but no correspondence between them.
+\end{itemize}
+A task on which a floor succeeds cannot tell a good map from a bad one, and we report it as
+uninformative for RQ1.
+
+\subsection{Active-vision donor: the \canvit{} canvas}
+\label{sec:method:canvas}
+
+\canvit{}~\cite{berreby2026canvit} is a ViT that looks at a scene through a sequence of
+glimpses. Each glimpse is a $128$-pixel crop of the scene at a chosen position and scale, and
+the model updates a persistent scene canvas with what it sees. We read the raw
+canvas patches ($1024$ dimensions) on the recipient's $14\times14$ grid. The released \canvit{}-B
+was distilled from \dinothree{} ViT-B, so its canvas is a donor of a related family, not a copy
+of the recipient.
+
+\paragraph{Glimpse orders.} After $t$ glimpses of a frame, the canvas is a function of the
+order in which the glimpses were taken. We use the three orders of the \canvit{} evaluation:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \emph{Coarse to fine (C2F)}: the full scene first, then the four quadrants, then the
+    sixteen sub-quadrants, in a fixed Z-order (\cref{fig:glimpses}).
+  \item \emph{Entropy-guided C2F (EG-C2F)}: the same quadtree, but at each level the next tile is
+    the one with the highest predicted entropy under the released ADE20K canvas probe.
+  \item \emph{Random}: positions and scales drawn from \canvit{}'s pretraining distribution, with
+    a fixed seed.
+\end{itemize}
+The first glimpse of C2F and EG-C2F is the full scene, so at $t=1$ the canvas equals the E1
+\canvit{} donor. We count $t$ as the number of glimpses taken.
+
+\paragraph{Pixels seen.} To compare orders by how much of the frame they have looked at, each
+pixel is weighted by the best sampling density it received,
+$\min\bigl(1, (g/c)^2\bigr)$ for a glimpse of $g = 128$ pixels covering a crop of $c$ pixels, and
+the weights are averaged over the frame. On a $224$-pixel frame, one full-scene glimpse sees
+$(128/224)^2 \approx 0.33$ of the pixels, and C2F reaches $1.0$ after the four quadrants
+($t=5$).
+
+\paragraph{Maps for canvases.} A canvas after several glimpses is not distributed like a canvas
+after one. We therefore fit one map per (order, $t$) on fit-split canvases built with that order
+and that $t$, and compare it with reusing the $t=1$ map at every $t$ (\cref{sec:protocol:e2}).
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{figures/glimpses}}
+  \caption{\textbf{Coarse-to-fine glimpses on the recipient grid.} Glimpse 1 covers the full
+    $224$-pixel frame at $128$ pixels, so each frame pixel is seen at about a third of its
+    resolution. Glimpses 2 to 5 cover the quadrants and glimpses 6 to 21 the sub-quadrants,
+    each in Z-order. The labels give the fraction of pixels seen after $t$ glimpses, as defined
+    in \cref{sec:method:canvas}. EG-C2F visits the same tiles in an order chosen by predicted
+    entropy.}
+  \label{fig:glimpses}
+\end{figure}

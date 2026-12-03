@@ -1,0 +1,29 @@
+% Figure: C2F glimpse boxes after t = 1, 5 and 21 glimpses. Pure TikZ.
+\begin{tikzpicture}[font=\footnotesize, x=1mm, y=1mm]
+  \def\S{28} % frame side in mm
+  \foreach \t/\ox/\seen [count=\i] in {1/0/0.33, 5/40/1.00, 21/80/1.00} {
+    \begin{scope}[shift={(\ox,0)}]
+      \fill[gray!8] (0,0) rectangle (\S,\S);
+      \draw[step=\S/14, gray!25, very thin] (0,0) grid (\S,\S);
+      % level 0: full scene
+      \draw[orange!80!black, thick] (0,0) rectangle (\S,\S);
+      \ifnum\t>1
+        \foreach \qx in {0,1} \foreach \qy in {0,1}
+          \draw[green!50!black, thick] (\qx*\S/2+0.6, \qy*\S/2+0.6) rectangle
+            (\qx*\S/2+\S/2-0.6, \qy*\S/2+\S/2-0.6);
+      \fi
+      \ifnum\t>5
+        \foreach \qx in {0,...,3} \foreach \qy in {0,...,3}
+          \draw[blue!70, semithick] (\qx*\S/4+1.2, \qy*\S/4+1.2) rectangle
+            (\qx*\S/4+\S/4-1.2, \qy*\S/4+\S/4-1.2);
+      \fi
+      \node[below] at (\S/2, -1) {$t=\t$, pixels seen $\seen$};
+    \end{scope}
+  }
+  % legend
+  \begin{scope}[shift={(118,6)}]
+    \draw[orange!80!black, very thick] (0,16) -- (5,16) node[right, black] {full scene};
+    \draw[green!50!black, thick] (0,10) -- (5,10) node[right, black] {quadrants};
+    \draw[blue!70, semithick] (0,4) -- (5,4) node[right, black] {sub-quadrants};
+  \end{scope}
+\end{tikzpicture}

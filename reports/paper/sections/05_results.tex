@@ -1,0 +1,99 @@
+\section{Results}
+\label{sec:results}
+
+\stub{Results are written in the next drafting round, from \texttt{results/} on the cluster.
+Rule for every number: episode, window or image count and 95\% interval, config and git SHA
+in the run log (\texttt{docs/EXPERIMENTS.md}). The subsections and figures below fix the
+order and what each one must show.}
+
+\subsection{E0: the native recipient reproduces}
+\label{sec:results:e0}
+\stub{Table: native success per task, open-loop CEM and MPC (capped at 5 rounds), 50 episodes
+each, against the published numbers. State whether the E0 gate passed. Time per episode.}
+
+\subsection{E1: planning with a swapped encoder (RQ1)}
+\label{sec:results:e1}
+\stub{Retention table (donor by map by task) with floors and the native ceiling. Mark tasks
+where a floor succeeds as uninformative. Then the MPC runs for the best pair. Verdict on H1.}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{5.5cm}{Retention bars: planning success of the swapped encoder divided by native
+    success, one group per task (\pusht{}, \wall{}, \pmaze{}), bars for each donor (\dinothree{},
+    \siglip{}, \vjepa{}, \canvit{} $t=1$) and map (rotation, PCA-$k$, ridge, learned linear,
+    MLP), floors in grey, 95\% bootstrap intervals, episode counts under the bars. Dashed line at
+    the H1 threshold (0.7).}{\texttt{results/e1\_plan/summary.csv} (cluster),
+    \texttt{python -m pkw.run.summary e1\_plan}}
+  \caption{\textbf{E1 planning retention.} \todo{caption after the figure exists.}}
+  \label{fig:retention}
+\end{figure}
+
+\subsection{E1: rollouts and action ranking (RQ3)}
+\label{sec:results:rollouts}
+\stub{Error ratio $\rho(k)$ against horizon per task and map; action-ranking agreement. Verdict
+on H3. Link ranking quality to planning success.}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{4.5cm}{Left: paired MSE ratio $\rho(k)$ (swapped over native) against
+    world-model horizon $k=1$ to $10$ (\wall{}: $1$ to $5$), one line per (donor, map), floors
+    dashed, intervals over $200$ windows. Right: Spearman correlation between swapped and
+    native rankings of $16$ candidate action sequences, per (donor, map), with
+    top-1 agreement and chance ($1/16$).}{\texttt{results/e1\_rollout/summary.csv} (cluster)}
+  \caption{\textbf{Swap error over the horizon, and action ranking.} \todo{caption.}}
+  \label{fig:horizon}
+\end{figure}
+
+\subsection{Geometry versus function (RQ2)}
+\label{sec:results:rq2}
+\stub{Scatter of each geometric score against planning success, Spearman per task. Then the
+three readouts side by side for the same map types: segmentation retention (geometry), pose
+readout (function, static) and planning retention (function). Verdict on H2.}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{4.5cm}{Four panels (retrieval top-1 with gallery size, val relative residual,
+    mKNN, CKA) against planning success; one point per (task, donor, map), colour by task,
+    marker by map, Spearman $\rho$ per task in the legend.}{\texttt{results/e1\_plan/summary.json}
+    (cluster), RQ2 block}
+  \caption{\textbf{Geometric scores against planning success.} \todo{caption.}}
+  \label{fig:scatter}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{4.5cm}{For each donor (\dinothree{}, \siglip{}) and map (rotation, ridge,
+    random orthogonal, shuffled): three bars side by side, ADE20K segmentation mIoU retention
+    (2{,}000 images), \pusht{} pose readout in-tolerance retention (1{,}000 frames) and
+    \pusht{} planning retention (50 episodes). Highlights where the ranking of rotation and
+    ridge flips between geometry and function.}{\texttt{results/e1\_probe}, \texttt{results/e1\_state\_probe},
+    \texttt{results/e1\_plan} (cluster)}
+  \caption{\textbf{The same map types on a geometric readout, a state readout and planning.}
+    \todo{caption.}}
+  \label{fig:geomfunc}
+\end{figure}
+
+\subsection{E2: planning from glimpses (RQ4)}
+\label{sec:results:e2}
+\stub{Success against $t$ and against pixels seen, per order and task; per-$t$ maps against the
+$t=1$ map (pilot). Verdict on H4. Example GIFs.}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{4.5cm}{Left: \pusht{} and \wall{} planning success against number of glimpses
+    $t\in\{1,2,4,8\}$, one line per order (C2F, EG-C2F, random), native and E1 \canvit{} $t=1$ as
+    horizontal references, 50 episodes per point. Right: the same against mean fraction of
+    pixels seen, with the H4 target (90\% of native under 0.5 pixels seen) shaded.}{\texttt{results/e2\_glimpse/summary.csv}
+    (cluster), phases \texttt{pilot}, \texttt{pilot\_per\_t}, \texttt{orders}}
+  \caption{\textbf{Planning from a glimpse canvas.} \todo{caption.}}
+  \label{fig:glimpse-curves}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{3.5cm}{Film strip from one \pusht{} episode planned from a C2F canvas: env frames
+    at each planning step with the glimpse boxes overlaid, start and goal frames at the ends,
+    success marker.}{S6 GIF renderer, \texttt{glimpse\_log} of \texttt{build\_canvas\_encoder} (to build)}
+  \caption{\textbf{A plan made from glimpses.} \todo{caption.}}
+  \label{fig:filmstrip}
+\end{figure}

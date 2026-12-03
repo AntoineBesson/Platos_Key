@@ -1,0 +1,184 @@
+\section{Experimental protocol}
+\label{sec:protocol}
+
+\subsection{Tasks and checkpoints}
+\label{sec:protocol:tasks}
+
+We use the three \dinowm{} tasks with released datasets and checkpoints~\cite{zhou2025dinowm}.
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{\pusht{}}~\cite{chi2023diffusionpolicy}: a circular agent pushes a T-shaped block
+    to a target pose. Success requires the joint error over agent and block positions to be
+    under $20$ units and the block angle error under $20^\circ$. Goals are the observation
+    $5$ world-model steps later on a held-out trajectory.
+  \item \textbf{\wall{}}: a 2D agent must pass through a door in a wall to reach a goal
+    position. Success: position error under $4.5$. Goals are random reachable states.
+  \item \textbf{\pmaze{}}: a point mass in a maze (D4RL~\cite{fu2020d4rl}). Success: position
+    error under $0.5$. Goals are random reachable states.
+\end{itemize}
+\dinowm{} is pinned at commit \texttt{0a9492f} and run unmodified from our environment
+(Python 3.12, PyTorch 2.14), with two changes that compute the same function: predictor
+attention in batch chunks to fit P100 memory, and the start frame repeated across CEM samples
+encoded once.
+
+\subsection{Splits}
+\label{sec:protocol:splits}
+
+\begin{table}[t]
+  \centering
+  \small
+  \caption{\textbf{Splits.} Maps and readouts are fitted on fit, every hyperparameter and
+    donor layer is chosen on val, and test is evaluated once per configuration.}
+  \label{tab:splits}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Split & Content & Used for \\
+    \midrule
+    fit & Up to $5{,}000$ frames (every 5th frame) from \dinowm{} training trajectories & Fitting maps \\
+    val & Up to $1{,}000$ frames from other training trajectories (disjoint episodes, seed 0) & Ridge $\lambda$, PCA $k$, epochs; geometric scores \\
+    test & Planning episodes from \dinowm{}'s evaluation seeds; held-out trajectories for rollouts & Every reported functional number \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+For \wall{} and \pmaze{}, \dinowm{} splits one dataset 90/10 (seed 42) into training and
+held-out trajectories; our fit and val frames come only from its training part, and rollouts
+use its held-out part. For \pusht{}, fit and val are drawn from disjoint training episodes (10\% of episodes to
+val), and rollouts use \dinowm{}'s held-out trajectories. Maps are therefore always fitted on frames of the same trajectories the world model was
+trained on, and never on test frames (\cref{tab:splits}).
+
+\subsection{E0: reproducing the recipient}
+\label{sec:protocol:e0}
+
+Before any swap, we reproduce \dinowm{}'s planning success with the native encoder on all three
+tasks, in open-loop CEM and in closed-loop MPC, and use these numbers as the ceiling in every
+retention ratio. Each configuration uses $50$ episodes, run as $10$ planning seeds
+($99$ to $108$) of $5$ episodes each. \dinowm{}'s MPC has no limit on the number of replanning
+rounds, so one unsolvable episode never ends; we cap MPC at $5$ rounds ($25$ world-model steps,
+$125$ environment steps) and count unsolved episodes as failures. The project plan set a gate:
+if native success could not be reproduced within $10$ points of the published numbers, we
+would retrain a recipient ourselves (\cref{sec:results:e0}).
+
+\subsection{E1: encoder swap}
+\label{sec:protocol:e1}
+
+\paragraph{Planning.} For each task, donor and map, we plan with the swapped encoder on the
+same $50$ episodes as E0 (seeds $99$ to $108$), so start and goal states match the native
+runs exactly. Floors use $20$ episodes (seeds $99$ to $102$), enough to show whether they sit
+near zero. The main planner is open-loop CEM. Its cost per episode is fixed, and it does not
+let replanning hide a latent that ranks actions badly~\cite{zhang2026arcbench}. Closed-loop
+MPC (capped at $5$ rounds) is run for the best donor and map only.
+
+\paragraph{Rollouts and action ranking.} On held-out trajectories, we take one window per
+trajectory ($200$ windows per task, start time drawn with a fixed seed), feed the $h$ history
+frames through either the native or the swapped encoder, and roll the predictor forward with
+the true actions for up to $10$ world-model steps ($5$ on \wall{}). At each horizon $k$ we
+compute the cosine similarity and mean squared error between the predicted visual latent and
+the native encoding of the true frame, and the paired ratio
+\begin{equation}
+  \rho(k) = \frac{\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{swap}}_k, \enc_t(o_k)\bigr)}
+                 {\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{nat}}_k, \enc_t(o_k)\bigr)} .
+  \label{eq:ratio}
+\end{equation}
+H3 predicts that $\rho(k)$ grows with $k$. For action ranking, each window gets $16$
+candidate action sequences: the true one and $15$ copies with Gaussian noise of scale $0.1$ to
+$2.0$ in normalized action units. Each candidate is scored with the goal cost \eqref{eq:cost}
+(visual term) under the native and under the swapped encoder, the goal being encoded by the
+same encoder as the start. We report the Spearman and Kendall correlations between the two
+rankings, the agreement on the best candidate (chance $1/16$), the normalized regret of the
+swapped choice under the native cost, and how often each side ranks the true actions first.
+
+\paragraph{Geometric scores.} For every fitted map we compute, on the val split, the relative
+residual $\Fro{\mapf(\X)-\Y}/\Fro{\Yc}$ over tokens, and, on frame vectors obtained by
+averaging the $196$ tokens, retrieval top-1 against the $1{,}000$ val frames (chance $10^{-3}$),
+mKNN with $k=10$~\cite{huh2024platonic} and linear CKA~\cite{kornblith2019cka}. Retrieval and
+residual depend on the map; mKNN and CKA are computed on the unmapped donor and recipient
+tokens and describe the donor. RQ2 is answered with the Spearman correlation between each
+score and planning success across the configurations of a task.
+
+\paragraph{Readout tests.} Two static tests read the same map types with a head trained on
+native tokens:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \emph{Segmentation (geometry).} A linear probe for the $150$ ADE20K
+    classes~\cite{zhou2017ade20k} is trained on \dinotwo{} patch tokens of $1{,}000$ training
+    images (weight decay chosen on $300$ others) and applied to mapped donor tokens on the
+    $2{,}000$ validation images. Images are square crops resized to $512$ pixels, every encoder
+    reads them on a $32\times32$ grid (\dinotwo{} at $448$ pixels), and logits are upsampled
+    to pixels for the metric. Maps are refitted on the ADE20K fit images, so this test compares
+    map \emph{types} with planning, not the same fitted maps. Retention is mapped mIoU over
+    native mIoU. A probe trained on each donor's own tokens gives an upper bound.
+  \item \emph{Pose (function).} A linear ridge readout of agent position, block position and
+    block angle (as cosine and sine) is trained on the flattened $196\times384$ \dinotwo{}
+    tokens of $3{,}000$ \pusht{} frames (strength chosen on $600$ frames from other episodes)
+    and applied to tokens mapped with the E1 \pusht{} maps, on $1{,}000$ held-out frames. We
+    report position and angle errors and the fraction of frames within \pusht{}'s success
+    tolerance. A readout trained on each donor's own tokens, and one trained on each map's
+    output, separate ``the pose is gone'' from ``the native readout cannot find it''.
+\end{itemize}
+
+\subsection{E2: planning from glimpses}
+\label{sec:protocol:e2}
+
+The donor is the \canvit{} canvas after $t \in \{1, 2, 4, 8\}$ glimpses in each of the three
+orders, on \pusht{} and \wall{}, with $50$ episodes per point on the E0 seeds. A fresh canvas is
+built for every image the planner encodes (start, goal and, in MPC, each new observation), and
+planning is open-loop CEM. We use ridge, the map type that planned best on \pusht{} and
+\wall{} in E1, and fit one map per (order, $t$) on fit-split canvases. A pilot on \pusht{} with
+C2F ($20$ episodes per $t$, $t$ up to $16$) compared these per-$t$ maps with reusing the $t=1$
+map at every $t$, and fixed the design above; its numbers are reported separately. We report
+success against $t$ and against the fraction of pixels seen, per order. The closed-loop
+variant, where new glimpses of each new observation are added to a canvas kept across MPC
+rounds, is \todo{not run yet; keep or drop}.
+
+\subsection{Statistics}
+\label{sec:protocol:stats}
+
+Planning success is pooled over the episodes of a configuration and reported with a $95\%$
+percentile bootstrap interval over episodes ($10{,}000$ resamples). Retention is swapped success divided by native success on the same
+episodes, with the bootstrap paired over seeds. Rollout and probe metrics are bootstrapped
+over windows, images or frames. Every number is given with its episode, window or image count.
+RQ2 correlations have $8$ configurations per task in the first block; we read them as
+direction only and give no interval.
+
+\subsection{Hypotheses and decision rules}
+\label{sec:protocol:hypotheses}
+
+The project plan stated the following hypotheses and thresholds before any swap was run
+(30 November 2026). \todo{State whether the thresholds were formally frozen after E0.}
+\begin{description}[style=unboxed,leftmargin=0pt,itemsep=2pt,font=\normalfont\bfseries]
+  \item[H1.] Rotation plus scale is enough to plan with a foreign encoder: at least one donor
+    keeps $70\%$ or more of native success on two of three tasks. If not, compare ridge and
+    trained maps, and if they pass, claim ``shared up to a linear map, not a rotation''.
+  \item[H2.] Geometric similarity predicts function poorly: Spearman correlation between
+    retrieval or mKNN and planning retention below $0.5$.
+  \item[H3.] Swap errors compound: $\rho(k)$ grows with the horizon. Flat or falling curves
+    mean the predictor absorbs the shift.
+  \item[H4.] A glimpse canvas can replace a full view: the mapped canvas reaches $90\%$ of native
+    success while seeing under half of the pixels.
+\end{description}
+A pivot rule was also set: if retention were under $20\%$ for every donor and every map,
+trained maps included, the paper would become a study of why world-model predictors are
+encoder-specific.
+
+\subsection{Deviations from the plan}
+\label{sec:protocol:deviations}
+
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Selection on test.} The choice of ridge for E2 and of \dinothree{} ridge for the
+    MPC runs was made from the E1 CEM test table, not from val. Those runs are conditional on
+    that choice, and we do not use them to compare map types.
+  \item \textbf{Donor layers.} All reported runs use the final layer. The sweep over middle
+    layers was deferred for storage reasons \todo{update if run}.
+  \item \textbf{Grid.} The recipient grid is $14\times14$, not the $16\times16$ assumed in the
+    plan; all donors were matched to it without resizing.
+  \item \textbf{Intuitive physics (E3).} The planned test with \vjepa{}'s surprise on
+    IntPhys~\cite{riochet2018intphys} was \todo{dropped or run}.
+\end{itemize}
+
+\subsection{Compute}
+\label{sec:protocol:compute}
+
+All planning and caching ran on a university Slurm cluster with NVIDIA P100 and RTX 3090 GPUs,
+at most four jobs at a time. Map fits are closed-form or short trainings and take minutes. One
+native \pusht{} CEM episode takes about $196$ seconds on a P100; a swapped episode takes longer
+because the donor is larger (about $276$ seconds with \dinothree{}). \todo{Total GPU hours per
+experiment, from docs/STATUS.md, once the last block ends.}
