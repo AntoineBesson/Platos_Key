@@ -56,6 +56,12 @@ a world model trained on full views could plan from a few glimpses. We test how 
 changes with the number of glimpses and with the order in which they are taken, which, to
 our knowledge, has not been tried with any world model.
 
+\paragraph{Intuitive physics.} Planning in 2D control tasks is one use of a world model. A
+second is judging whether a video is physically possible. We repeat the swap with \vjepa{} as
+the recipient: donor features are mapped into the output space of its encoder, and its
+predictor scores the surprise of possible and impossible clips from
+IntPhys~\cite{riochet2018intphys}.
+
 \paragraph{Research questions.}
 \begin{description}[style=unboxed,leftmargin=0pt,itemsep=2pt,font=\normalfont\bfseries]
   \item[RQ1 (encoder swap).] Can a frozen \dinowm{} plan with mapped features from
@@ -67,6 +73,8 @@ our knowledge, has not been tried with any world model.
     latents still rank candidate actions the way native latents do?
   \item[RQ4 (glimpse to plan).] How many \canvit{} glimpses does a mapped canvas need to plan
     as well as a full view, and does the glimpse order matter?
+  \item[RQ5 (intuitive physics).] Does a video world model's surprise at physically impossible
+    events survive when its encoder output is replaced by mapped features from another encoder?
 \end{description}
 
 \paragraph{Closest work.} Li et al.~\cite{li2026prhwm} train \dinowm{}-style predictors on
@@ -94,7 +102,10 @@ measure action ranking directly.
     agreement and CKA; a semantic segmentation readout on ADE20K; a pose readout on \pusht{};
     and planning. This separates what a map keeps from what a world model needs.
   \item The first attempt, to our knowledge, at planning with a latent world model from an
-    active-vision canvas, as a function of the number and order of glimpses.
+    active-vision canvas, as a function of the number and order of glimpses, with the canvas
+    rebuilt for every frame or kept across replanning rounds.
+  \item The same swap test on a second kind of world-model use, intuitive physics with a
+    frozen \vjepa{} predictor.
   \item Code, configs and run logs for every number in the paper.\footnote{\url{https://github.com/AntoineBesson/Platos_Key}}
 \end{itemize}
 

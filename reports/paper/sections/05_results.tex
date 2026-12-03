@@ -91,9 +91,34 @@ $t=1$ map (pilot). Verdict on H4. Example GIFs.}
 
 \begin{figure}[t]
   \centering
+  \placeholder{4cm}{Closed-loop E2: \pusht{} and \wall{} MPC success against total glimpses taken
+    over the episode, canvas kept across replanning rounds, against the fresh-canvas open-loop
+    curve and native MPC (capped at 5 rounds); episode counts and intervals.}{\texttt{results/e2\_glimpse}
+    (cluster), closed-loop phase (to run)}
+  \caption{\textbf{Planning while glimpses accumulate.} \todo{caption.}}
+  \label{fig:glimpse-closed}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
   \placeholder{3.5cm}{Film strip from one \pusht{} episode planned from a C2F canvas: env frames
     at each planning step with the glimpse boxes overlaid, start and goal frames at the ends,
     success marker.}{S6 GIF renderer, \texttt{glimpse\_log} of \texttt{build\_canvas\_encoder} (to build)}
   \caption{\textbf{A plan made from glimpses.} \todo{caption.}}
   \label{fig:filmstrip}
+\end{figure}
+
+\subsection{E3: intuitive physics (RQ5)}
+\label{sec:results:e3}
+\stub{Pairwise possible versus impossible accuracy on IntPhys, native \vjepa{} against mapped
+donors and floors, per physical law, with retained margin above chance and intervals over clip
+sets. Verdict on H5.}
+
+\begin{figure}[t]
+  \centering
+  \placeholder{4cm}{Bars per IntPhys block (object permanence, shape constancy, continuity):
+    pairwise accuracy of native \vjepa{}, mapped donors (rotation, ridge) and floors, chance line
+    at 0.5, 95\% intervals over clip sets.}{\texttt{results/e3} (to run)}
+  \caption{\textbf{Surprise at impossible events with a swapped encoder.} \todo{caption.}}
+  \label{fig:e3}
 \end{figure}

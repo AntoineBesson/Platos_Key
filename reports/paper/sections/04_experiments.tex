@@ -125,9 +125,40 @@ planning is open-loop CEM. We use ridge, the map type that planned best on \push
 \wall{} in E1, and fit one map per (order, $t$) on fit-split canvases. A pilot on \pusht{} with
 C2F ($20$ episodes per $t$, $t$ up to $16$) compared these per-$t$ maps with reusing the $t=1$
 map at every $t$, and fixed the design above; its numbers are reported separately. We report
-success against $t$ and against the fraction of pixels seen, per order. The closed-loop
-variant, where new glimpses of each new observation are added to a canvas kept across MPC
-rounds, is \todo{not run yet; keep or drop}.
+success against $t$ and against the fraction of pixels seen, per order. 
+
+\paragraph{Closed loop.} In the closed-loop variant the planner runs MPC (capped at $5$
+rounds, as in E0), and the canvas is not rebuilt: at each replanning round, new glimpses of the
+current observation are added to the canvas kept from the previous rounds, one canvas per
+episode, and the goal is encoded with a separate fresh canvas. This asks whether glimpses
+accumulated over an episode can stand in for full views of each new frame, which is the
+setting an active observer would face. \todo{Map for an accumulated canvas: the per-$t$ map
+at the total glimpse count, or a map fitted on accumulated canvases; number of new glimpses
+per round; episodes per point.}
+
+\subsection{E3: intuitive physics}
+\label{sec:protocol:e3}
+
+E3 changes the recipient. \vjepa{}~\cite{assran2025vjepa2} is a video JEPA whose predictor
+predicts the representation of masked or future parts of a clip from the visible parts; the
+prediction error measures how surprising the clip is. On the IntPhys
+benchmark~\cite{riochet2018intphys}, clips come in matched sets that differ only in whether a
+physical law (object permanence, shape constancy, spatio-temporal continuity) is violated, and
+a model passes a set if it is more surprised by the impossible clip. We use IntPhys rather than
+IntPhys~2, on which current models are close to chance~\cite{bordes2025intphys2}, so that a
+retained margin can be measured.
+
+Donor features (\dinothree{}, \siglip{}, \dinotwo{}) are mapped into the output space of the
+\vjepa{} encoder with the maps of \cref{sec:method:maps}, fitted on paired frames from
+\todo{fit source: IntPhys training clips or another video set} and selected on validation clips.
+The \vjepa{} encoder works on tubelets of two frames and $16$-pixel patches, so donor tokens
+are paired with \vjepa{} tokens on the same spatial grid and \todo{temporal pairing: average the
+two frames of a tubelet, or concatenate}. The \vjepa{} predictor then scores the surprise of
+each clip from the mapped tokens. The metric is pairwise accuracy (the impossible clip is more
+surprising than its possible counterpart), and retention is the margin above chance kept by the
+mapped features, $(\mathrm{acc}_{\mathrm{swap}} - 0.5)/(\mathrm{acc}_{\mathrm{nat}} - 0.5)$, with
+a bootstrap interval over clip sets. The floors of \cref{sec:method:maps} apply unchanged.
+\todo{Check this protocol against the \vjepa{} intuitive-physics evaluation code before running.}
 
 \subsection{Statistics}
 \label{sec:protocol:stats}
@@ -142,8 +173,9 @@ direction only and give no interval.
 \subsection{Hypotheses and decision rules}
 \label{sec:protocol:hypotheses}
 
-The project plan stated the following hypotheses and thresholds before any swap was run
-(30 November 2026). \todo{State whether the thresholds were formally frozen after E0.}
+The project plan stated the following hypotheses and thresholds on 30 November 2026, as
+proposals to be frozen after E0. \todo{Unconfirmed: whether they were frozen before the first E1
+results. Until this is checked, read them as planned, not preregistered.}
 \begin{description}[style=unboxed,leftmargin=0pt,itemsep=2pt,font=\normalfont\bfseries]
   \item[H1.] Rotation plus scale is enough to plan with a foreign encoder: at least one donor
     keeps $70\%$ or more of native success on two of three tasks. If not, compare ridge and
@@ -154,6 +186,9 @@ The project plan stated the following hypotheses and thresholds before any swap 
     mean the predictor absorbs the shift.
   \item[H4.] A glimpse canvas can replace a full view: the mapped canvas reaches $90\%$ of native
     success while seeing under half of the pixels.
+  \item[H5.] Physics knowledge transfers through the map: mapped features keep $80\%$ of the
+    native margin above chance in possible versus impossible accuracy. If not, report E3 as a
+    short negative result.
 \end{description}
 A pivot rule was also set: if retention were under $20\%$ for every donor and every map,
 trained maps included, the paper would become a study of why world-model predictors are
@@ -170,8 +205,6 @@ encoder-specific.
     layers was deferred for storage reasons \todo{update if run}.
   \item \textbf{Grid.} The recipient grid is $14\times14$, not the $16\times16$ assumed in the
     plan; all donors were matched to it without resizing.
-  \item \textbf{Intuitive physics (E3).} The planned test with \vjepa{}'s surprise on
-    IntPhys~\cite{riochet2018intphys} was \todo{dropped or run}.
 \end{itemize}
 
 \subsection{Compute}
