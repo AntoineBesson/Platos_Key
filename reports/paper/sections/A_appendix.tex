@@ -1,0 +1,49 @@
+\section{Recipient specification}
+\label{app:recipient}
+
+The recipient settings were read from the three released \dinowm{} checkpoints (\pusht{},
+\wall{}, \pmaze{}: the same encoder block in all three) and from the code at commit
+\texttt{0a9492f}, and are stored in \texttt{configs/recipient.yaml}.
+
+\begin{table}[h]
+  \centering
+  \small
+  \begin{tabular}{@{}ll@{}}
+    \toprule
+    Encoder & \texttt{dinov2\_vits14} (torch.hub), frozen, no registers \\
+    Tokens consumed & patch tokens after the final norm (\texttt{x\_norm\_patchtokens}) \\
+    Feature size & 384 \\
+    Preprocessing & $/255$, resize and center crop to 224 px, normalize (0.5, 0.5), resize to 196 px \\
+    Grid & $14\times14$ (196 tokens per frame) \\
+    Predictor input & visual tokens with 10-d proprio and 10-d action embeddings concatenated per patch \\
+    History, frameskip & 3 frames (\pusht{}, \pmaze{}), 1 frame (\wall{}); frameskip 5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Checkpoints.}
+\begin{itemize}[leftmargin=*,itemsep=0pt]
+  \item \dinotwo{}: \nolinkurl{dinov2_vits14} (torch.hub)
+  \item \dinothree{}: \nolinkurl{facebook/dinov3-vitb16-pretrain-lvd1689m}
+  \item \siglip{}: \nolinkurl{google/siglip2-base-patch16-224}
+  \item \vjepa{}: \nolinkurl{facebook/vjepa2-vitl-fpc64-256}
+  \item \canvit{}: \nolinkurl{canvit/canvitb16-add-vpe-pretrain-g128px-s512px-in21k-dv3b16-2026-02-02}
+\end{itemize}
+
+An identity swap (the recipient used as a donor through the full swap path, with no map)
+reproduces native encodings and 5-step rollouts on one validation trajectory per task, to a
+relative error of about $10^{-6}$ on \pusht{} and \pmaze{} and about $10^{-3}$ on \wall{}, whose
+frames are upsampled to 224 pixels so that the uint8 round trip of the swap path is not exact.
+
+\section{Map hyperparameters}
+\label{app:maps}
+
+\stub{Table of the selected ridge $\lambda$, PCA $k$, trained-map epochs, the logged scales
+($s$, $s_{\mathrm{H}}$, least squares) and the val geometric scores, per (task, donor, map).
+Source: \texttt{results/maps/\{env\}/*.pt} \texttt{info} (cluster).}
+
+\section{Run index}
+\label{app:runs}
+
+\stub{One row per reported number: experiment, configuration, git SHA, seeds, episode count,
+GPU hours. Generated from \texttt{docs/EXPERIMENTS.md}.}

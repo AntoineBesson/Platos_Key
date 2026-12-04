@@ -1,0 +1,54 @@
+% Plato's Key for world models: arXiv note (S6).
+% Build: make (needs pdflatex, bibtex, latexmk). See README.md.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage{xurl}
+
+\input{macros}
+
+\title{Plato's Key for World Models:\\
+Swapping the Eyes of a Frozen World Model\\with a Closed-Form Map}
+\author{Antoine Besson}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\stub{Abstract. Written last, once Results and Discussion exist. Target: about 150 words.
+One sentence each on the question (are vision embeddings interchangeable for a world model, not
+only for retrieval), the method (closed-form maps from four donor encoders into the DINOv2 space of a
+frozen DINO-WM; a glimpse canvas as donor), the main E1 and E2 findings with episode counts and
+intervals, and the function versus geometry conclusion.}
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\input{sections/A_appendix}
+
+\end{document}
