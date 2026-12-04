@@ -171,7 +171,7 @@ describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
     within \pusht{}'s success tolerance. Two more readouts separate ``the pose is gone'' from
     ``the native readout cannot find it'': one trained on each donor's own tokens, which also
     tells whether the donor encodes the pose at all and so covers part of a donor-native
-    ceiling, and one trained on each map's output.
+    ceiling, and one trained on each map's output (coded, not run yet).
 \end{itemize}
 
 \subsection{E2: planning from glimpses}
@@ -181,15 +181,21 @@ describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
 glimpses in each of the three orders, on \pusht{} and \wall{}, with $50$ episodes per point on
 the evaluation seeds. A fresh canvas is built for every image the planner encodes (start and
 goal), and planning is open-loop CEM. The map type is ridge, and one map is fitted per (order,
-$t$) on fit-split canvases. A pilot on \pusht{} with C2F ($20$ episodes per $t$ on seeds $99$ to
-$102$, $t$ up to $16$) chose these per-$t$ maps over reusing the $t=1$ map at every $t$, and
-dropped $t=16$, which gained nothing over $t=8$ in the pilot. Since the pilot episodes are also
-evaluation episodes and its C2F runs at $t\le8$ are reused in the main curve, we report the C2F
-curve twice: on all $50$ episodes and on seeds $103$ to $108$ alone ($30$ episodes that played
-no part in the choice). We report success against $t$ and against the fraction of pixels seen,
-per order. By the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=1$,
-about $0.50$ at $t=2$ and $1.0$ from $t=5$, so H4 (\cref{sec:protocol:hypotheses}) can be met
-only at $t\le2$, where the canvas is close to a single low-resolution view of the whole frame.
+$t$) on fit-split canvases built with that order and that $t$. The first glimpse of C2F and
+EG-C2F is the full scene, so at $t=1$ both reuse the E1 \canvit{} map; a random first glimpse
+is not, so random at $t=1$ gets its own map. Canvas caches are deleted once their map is fitted
+(\cref{sec:protocol:history}).
+
+This design came from two pilots on \pusht{} with C2F, $20$ episodes per $t$ on seeds $99$ to
+$102$, $t \in \{1,2,4,8,16\}$ (\cref{sec:protocol:history}). The first reused the $t=1$ map at
+every $t$; the second fitted one map per $t$. The second pilot chose per-$t$ maps and dropped
+$t=16$, which gained nothing over $t=8$. Its $16$ runs at $t\le8$ ($4$ values of $t$ times $4$
+seeds of $5$ episodes) are reused in the main C2F curve, so we report that curve twice: on all
+$50$ episodes and on seeds $103$ to $108$ alone ($30$ episodes that played no part in the
+choice). We report success against $t$ and against the fraction of pixels seen, per order. By
+the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=1$, about $0.50$
+at $t=2$ and $1.0$ from $t=5$, so H4 (\cref{sec:protocol:hypotheses}) can be met only at
+$t\le2$, where the canvas is close to a single low-resolution view of the whole frame.
 
 \paragraph{Closed loop.} In the closed-loop variant the planner runs MPC (capped at $5$ rounds,
 as in E0), and the canvas is not rebuilt: at each replanning round, new glimpses of the current
@@ -313,18 +319,87 @@ A pivot rule was also set: if retention were under $20\%$ for every donor and ev
 trained maps included, the paper would become a study of why world-model predictors are
 encoder-specific.
 
+\subsection{Run history and design choices}
+\label{sec:protocol:history}
+
+The experiments ran on a shared cluster between 30 November and 4 December 2026, in blocks
+that each needed an explicit approval of their GPU time. Several design choices were made
+between blocks, some of them after seeing evaluation results. \Cref{tab:history} lists them
+in order, with the reason for each and the data it was based on, so that every later run can be
+read as conditional on the choices before it. Bugs that cost runs but changed no reported number
+are listed separately at the end.
+
+\begin{table}[tbp]
+  \centering
+  \small
+  \caption{\textbf{Design choices in the order they were made.} ``Based on'' gives the data
+    each choice looked at: the plan (before any run), val frames, or evaluation episodes
+    (seeds $99$ to $108$). Choices based on evaluation episodes are repeated in
+    \cref{sec:protocol:deviations}.}
+  \label{tab:history}
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.1cm}@{}}
+    \toprule
+    Date & Choice & Reason & Based on \\
+    \midrule
+    30 Nov & Recipient grid $14\times14$, donors at $224$ px, no token resizing & Read from the checkpoints (E0) & Plan, code \\
+    30 Nov & Norm-matched scale \eqref{eq:scale} as default; Plato's Key scale logged & Plato's Key scale shrinks maps when $\dsrc>\dtgt$ & Synthetic tests \\
+    1 Dec & MPC capped at $5$ rounds & Uncapped MPC never ends on an unsolvable episode & E0 \\
+    1 Dec & E1 planner open-loop CEM; MPC only for the best pair & Fixed cost per episode; replanning can hide bad ranking~\cite{zhang2026arcbench} & Plan, literature \\
+    1 Dec & Floors on $20$ episodes, real maps on $50$ & Floors only need to show they sit near zero & Plan \\
+    1 Dec & Trained-map ablation (PCA-$k$, learned linear, MLP) for \dinothree{} and \siglip{} only & Compute; two main donors & Plan (commit \texttt{aae4031}) \\
+    1 Dec & \pmaze{} reported as uninformative & A floor plans as well as the real maps & Evaluation \\
+    1 Dec & Segmentation readout on ADE20K added (\cref{sec:protocol:e1}) & Measure a geometric task with the same map types & Antoine, after E1 \\
+    2 Dec & MPC runs: \dinothree{} with ridge on \pusht{} and \wall{} & Best CEM retention; \pmaze{} uninformative & Evaluation \\
+    2 Dec & E2 map type ridge instead of rotation & Rotation planned near zero on \pusht{} for every donor & Evaluation \\
+    2 Dec & Pose readout on \pusht{} added & Test whether the native readout finds the pose in mapped tokens & After E1 \\
+    2 Dec & Middle donor layers deferred; prep caches only the (donor, layer, map) triples jobs use & Cluster home quota (about $100$ GB) filled and a block failed & Storage \\
+    2 Dec & E2 pilot 1: the $t=1$ map at every $t$ & Cheapest test of the E2 pipeline & Plan \\
+    2 Dec & E2 pilot 2: one ridge map per $t$ & Pilot 1 lost success as $t$ grew; per-$t$ maps reached a similar val residual at every $t$ & Evaluation (seeds $99$ to $102$), val frames \\
+    2 Dec & E2 main runs: per-$(\text{order},t)$ maps, $t\in\{1,2,4,8\}$, random $t{=}1$ with its own map, \pusht{} and \wall{}, $50$ episodes & Pilot 2 recovered success; $t=16$ added nothing; a random first glimpse is not the full scene & Evaluation (seeds $99$ to $102$) \\
+    3 Dec & E2 closed loop and E3 kept in the paper; controls of \cref{sec:protocol:controls} specified, not run & Review of this draft; cluster time allocated later & Antoine \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Hardware.} Planning ran on NVIDIA P100 and RTX 3090 GPUs under a limit of four
+concurrent jobs. A \pusht{} MPC episode ran about $2.1$ times faster on a 3090 than on a P100,
+at a similar accounting cost per hour, so a 3090 roughly halves the cost of a result. \pusht{}
+and \wall{} jobs were sent to 3090s; \pmaze{} ran on P100s, the only nodes where mujoco-py was
+built. When other users filled the ten 3090s, waiting jobs were allowed on either card; MPC
+jobs stayed on 3090s, where they fit in the time limit. The card changes run time only: the
+same code and seeds give the same plans up to GPU floating-point differences.
+
+\paragraph{Storage.} The cluster home quota (about $100$ GB) shaped what was cached. After one
+block failed on a full disk, preparation jobs cached only the (donor, layer, map) triples that
+some job reads; \vjepa{} feature caches were deleted once all its maps were fitted (rollouts
+encode frames on the fly); E2 canvas caches are built, fitted and deleted one (order, $t$) at a
+time. The middle-layer sweep of the plan is deferred until more storage is available
+\todo{update if run}.
+
+\paragraph{Checks before E2.} Before any E2 job, the real-weight tests of the canvas builder
+were run: at $t=1$ the canvas equals the E1 \canvit{} donor, and the released ADE20K canvas
+probe that steers EG-C2F loads.
+
+\paragraph{Failures that changed no number.} Three bugs cost runs and were fixed before the
+runs were repeated; none affects a reported number. (1) Concurrent feature-caching jobs shared
+one temporary file and one crashed; caches and maps written by it were set aside and rebuilt.
+(2) The segmentation readout built a per-pixel one-hot that did not fit in memory; label
+counting is now chunked. (3) Trained maps fitted on GPU returned outputs on the wrong device in
+the val-geometry step; outputs are moved back before scoring.
+
 \subsection{Deviations from the plan}
 \label{sec:protocol:deviations}
 
 \paragraph{Choices made on evaluation episodes.} Each choice below was made after looking at
-results on seeds $99$ to $108$. Runs that depend on one are conditional on it, and we do not use
-them to compare the alternatives the choice ruled out.
+results on seeds $99$ to $108$ (\cref{tab:history}). Runs that depend on one are conditional on
+it, and we do not use them to compare the alternatives the choice ruled out.
 \begin{enumerate}[leftmargin=*,itemsep=1pt]
-  \item Ridge as the E2 map type, from the E1 \pusht{} and \wall{} CEM table.
+  \item Ridge as the E2 map type, from the E1 \pusht{} and \wall{} CEM table. The project plan
+    rotated the canvas.
   \item \dinothree{} with ridge as the one MPC configuration, from the same table.
   \item Dropping \pmaze{} from the MPC runs and from E2, because a floor succeeded there in E1.
-  \item Per-$t$ maps instead of the $t=1$ map, and dropping $t=16$, from the E2 pilot on seeds
-    $99$ to $102$; those pilot episodes are reused in the main C2F curve
+  \item Per-$t$ maps instead of the $t=1$ map, the $t$ grid, and dropping $t=16$, from the two
+    E2 pilots on seeds $99$ to $102$; $16$ pilot runs are reused in the main C2F curve
     (\cref{sec:protocol:e2}).
 \end{enumerate}
 The restriction of the trained-map ablation to \dinothree{} and \siglip{} was written in the run
@@ -335,17 +410,21 @@ configuration before any E1 result (commit \texttt{aae4031}) and is not in this 
   \item \textbf{Informative tasks.} \pmaze{} turned out to be solvable by a floor, so H1's ``two
     of three tasks'' means in practice ``both informative tasks'' (\pusht{} and \wall{}). The
     threshold is unchanged.
-  \item \textbf{Donor layers.} All reported runs use the final layer. The sweep over middle
-    layers was deferred for storage reasons \todo{update if run}.
+  \item \textbf{Donor layers.} All reported runs use the final layer (\cref{sec:protocol:history},
+    storage).
   \item \textbf{Grid.} The recipient grid is $14\times14$, not the $16\times16$ assumed in the
     plan; all donors were matched to it without resizing.
+  \item \textbf{Added tests.} The segmentation and pose readouts were not in the plan; they were
+    added after the first E1 results to measure the geometric side with the same map types.
+  \item \textbf{Upper bound.} The plan's retrained-predictor upper bound has not been run; it is
+    control (c) in \cref{sec:protocol:controls}.
 \end{itemize}
 
 \subsection{Compute}
 \label{sec:protocol:compute}
 
-All planning and caching ran on a university Slurm cluster with NVIDIA P100 and RTX 3090 GPUs,
-at most four jobs at a time. Map fits are closed-form or short trainings and take minutes. One
-native \pusht{} CEM episode takes about $196$ seconds on a P100; a swapped episode takes longer
-because the donor is larger (about $276$ seconds with \dinothree{}). \todo{Total GPU hours per
-experiment, from docs/STATUS.md, once the last block ends.}
+Map fits are closed-form or short trainings and take minutes. One native \pusht{} CEM episode
+takes about $196$ seconds on a P100; a swapped episode takes longer because the donor is larger
+(about $276$ seconds with \dinothree{}). Each block was estimated before submission from these
+timings (\texttt{pkw.run.sweep}), and the estimates are logged with the approvals. \todo{Total GPU
+hours per experiment, from docs/STATUS.md, once the last block ends.}

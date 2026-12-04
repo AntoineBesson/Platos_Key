@@ -12,7 +12,7 @@ Output: `main.pdf`, committed so the draft can be read on GitHub; rebuild and co
 | `sections/01_introduction.tex` | Introduction, RQ1 to RQ5, positioning, contributions, Figure 1 | Draft, round 2 |
 | `sections/02_related_work.tex` | Outline with the references for each paragraph | Stub |
 | `sections/03_method.tex` | Recipient, function vs geometry (2x2 taxonomy), donors, maps, CanViT canvas | Draft, round 2 |
-| `sections/04_experiments.tex` | Tasks, splits, E0, E1, readout tests, E2 (open and closed loop), E3, controls after review, statistics, hypotheses, deviations, compute | Draft, round 2 |
+| `sections/04_experiments.tex` | Tasks, splits, E0, E1, readout tests, E2 (open and closed loop), E3, controls after review, statistics, hypotheses, run history and design choices, deviations, compute | Draft, round 3 (methods pass, 4 Dec) |
 | `sections/05_results.tex` | Subsections and figure placeholders (what each figure shows, which file it comes from) | Stub |
 | `sections/06_discussion.tex`, `07_conclusion.tex` | Planned points | Stub |
 | `sections/A_appendix.tex` | Recipient spec (done), map hyperparameters and run index (stubs) | Partial |
