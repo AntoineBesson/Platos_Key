@@ -1,0 +1,24 @@
+% Geometric scores of each fitted map against planning success. Data: figures/data/rq2_*.dat.
+% map column: 0 rotation, 1 PCA-k, 2 ridge, 3 linear, 4 MLP, 5 shuffled, 6 random.
+\begin{tikzpicture}
+  \begin{groupplot}[
+    group style={group size=2 by 1, horizontal sep=10mm},
+    pkw, xmajorgrids, width=0.5\linewidth, height=4.6cm, ymin=-0.04, ymax=1.04,
+  ]
+    \nextgroupplot[xlabel={retrieval top-1 of 1{,}000 val frames}, ylabel={planning success},
+      xmin=-0.04, xmax=0.86, legend to name=rq2leg, legend columns=2,
+      legend style={/tikz/every even column/.append style={column sep=8pt}}]
+    \addplot[only marks, mark=*, mark size=1.6pt, cPushT, fill opacity=0.8]
+      table[x=retrieval, y=success] {figures/data/rq2_pusht.dat};
+    \addplot[only marks, mark=triangle*, mark size=2pt, cWall, fill opacity=0.8]
+      table[x=retrieval, y=success] {figures/data/rq2_wall.dat};
+    \legend{\pusht{} ($n=18$ maps), \wall{} ($n=18$ maps)}
+
+    \nextgroupplot[xlabel={val relative residual (lower is closer)}, xmin=0, xmax=1.5]
+    \addplot[only marks, mark=*, mark size=1.6pt, cPushT, fill opacity=0.8]
+      table[x=residual, y=success] {figures/data/rq2_pusht.dat};
+    \addplot[only marks, mark=triangle*, mark size=2pt, cWall, fill opacity=0.8]
+      table[x=residual, y=success] {figures/data/rq2_wall.dat};
+  \end{groupplot}
+  \node[anchor=north] at ($(group c1r1.south)!0.5!(group c2r1.south) + (0,-8mm)$) {\pgfplotslegendfromname{rq2leg}};
+\end{tikzpicture}

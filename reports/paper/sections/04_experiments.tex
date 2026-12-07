@@ -426,5 +426,9 @@ configuration before any E1 result (commit \texttt{aae4031}) and is not in this 
 Map fits are closed-form or short trainings and take minutes. One native \pusht{} CEM episode
 takes about $196$ seconds on a P100; a swapped episode takes longer because the donor is larger
 (about $276$ seconds with \dinothree{}). Each block was estimated before submission from these
-timings (\texttt{pkw.run.sweep}), and the estimates are logged with the approvals. \todo{Total GPU
-hours per experiment, from docs/STATUS.md, once the last block ends.}
+timings (\texttt{pkw.run.sweep}), and the estimates are logged with the approvals. The S5 blocks used
+about $186$ GPU hours, counted in P100 hours where jobs ran on both kinds of GPU: smoke tests
+$0.8$; E1 first block (rotation, ridge and floors for two donors) $44.9$; segmentation and pose
+readouts $0.8$; more donors (\vjepa{}, \canvit{}) $19.5$; trained-map ablation $40.4$; rollouts
+$8.2$; MPC $8.9$; E2 pilots $6.3$ and $6.0$; E2 orders $50.2$. E0 is not included
+(\texttt{docs/EXPERIMENTS.md} gives its time per episode).

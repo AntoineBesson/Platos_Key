@@ -1,18 +1,71 @@
 \section{Discussion}
 \label{sec:discussion}
 
-\stub{Written after Results. Planned points: (1) what the gap between geometric and functional
-retention says about what world models need from their inputs (state precision, dynamics,
-ranking; \cref{sec:method:function}); (2) why a rotation can keep semantics and lose pose, and
-what ridge adds; (3) what the uninformative \pmaze{} case says about benchmark design (the
-native proprioceptive channel); (4) active vision: whether glimpses help beyond the first full
-view, and the role of per-$t$ maps.}
+\paragraph{What a world model needs from a swapped encoder.} The three requirements of
+\cref{sec:intro} order the results. State precision explains why rotation fails on \pusht{} and
+partly works on \wall{}: the block's angle and position must be right within tight tolerances,
+the agent's side of a wall need not be. Dynamics turned out not to be the bottleneck: for real
+maps the predictor damps the input error rather than amplifying it, at least relative to its own
+error (\cref{sec:results:rollouts}). Ranking is where maps differ most, and ranking agreement
+predicts planning success better than any other measurement we took. A map is good for planning
+when the distances it produces between nearby states keep the order the native distances have.
+
+\paragraph{Why a rotation keeps semantics and loses pose.} On ADE20K, rotation keeps $95\%$ of
+\dinothree{}'s segmentation mIoU and beats ridge; on \pusht{} it plans $2/50$ episodes against
+ridge's $19/50$. A rotation with a single scale preserves the angles and norm ratios of the donor
+space, which is enough for a linear class probe whose classes are separated by large margins. It
+cannot rescale the directions that encode small pose differences, which in the donor may be weak
+and in \dinotwo{} strong. Ridge fits each output direction separately and can do that, at the cost
+of shrinking token contrast, which may be why it segments worse. A small MLP fits both. This
+reading is a hypothesis: the same-domain object-mask readout and the noise calibration
+(\cref{sec:protocol:controls}, items a and h) would test it.
+
+\paragraph{Geometry is not one thing.} The project started from the expectation that geometric
+scores would predict function poorly (H2). In domain, they predict it well: the val residual and
+retrieval of a map fitted on task frames rank maps nearly as planning does. The disagreement
+appears with the readout. A segmentation probe on natural images ranks map types in the opposite
+order, and a native pose readout fails for every map while the planner succeeds with some. The
+lesson for work on representation convergence is that ``the maps preserve geometry'' needs to
+say which geometry, measured where, and read by whom. The score that matters for a world model is
+measured on the task's own frames and compares states with states, as the planner does.
+
+\paragraph{Benchmarks that a floor can solve.} On \pmaze{}, a map fitted on shuffled pairs plans
+$18/20$ episodes. The native proprioceptive term in the cost \eqref{eq:cost} and the coarse
+layout that any map keeps are enough there. Any encoder-swap or representation study that plans
+on such a task should report a floor, or it will credit the representation with what the
+proprioception does.
+
+\paragraph{Glimpses.} A canvas built from one low-resolution view of the whole scene plans about
+two thirds as well as the native encoder, and an entropy-guided order adds a few episodes as
+glimpses accumulate. The order matters more than the number of pixels seen: random glimpses
+that cover more pixels plan worse than one full view. Two conditions apply. The map must be
+refitted for each number of glimpses, because the canvas distribution moves; and with one map
+per $t$ fitted on the task, the test says that a frozen world model can use a canvas, not that a
+canvas can stand in for full views without in-domain data. Whether planning improves when the
+canvas is kept across replanning rounds, the closed-loop question, is still open.
 
 \subsection{Limitations}
 \label{sec:limitations}
 
-\stub{One recipient world model and one recipient encoder; three simple 2D tasks; final donor
-layer only; maps fitted on in-distribution frames of the world model's training data;
-selection on test for the E2 map and the MPC pair (\cref{sec:protocol:deviations}); open-loop
-CEM as the main planner; a single \canvit{} checkpoint; segmentation maps refitted on a
-different image distribution.}
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{One recipient, three simple tasks.} One world model (\dinowm{}) with one recipient
+    encoder (\dinotwo{} ViT-S/14), on three 2D tasks with short horizons, one of which a floor
+    solves. Results may not hold for larger recipients, 3D scenes or long horizons, where latent
+    rankings are known to degrade~\cite{alrasheed2026planninglimits}.
+  \item \textbf{Maps fitted in domain.} Every planning map is fitted on frames of the task. We do
+    not test whether a map fitted elsewhere transfers (\cref{sec:protocol:controls}, item i).
+  \item \textbf{Controls not run.} None of the controls of \cref{sec:protocol:controls} has been
+    run: noise calibration, a same-family positive control, a donor-native ceiling, a map trained
+    through the world model, the low-resolution E2 view, floors for \vjepa{} and \canvit{},
+    mapped-target rollouts and the same-domain mask readout. Several readings in this paper
+    depend on them, and we have marked where.
+  \item \textbf{Choices made on evaluation episodes.} The E2 map type, the per-$t$ design, the MPC
+    configuration and dropping \pmaze{} were chosen after seeing results on the evaluation seeds
+    (\cref{sec:protocol:deviations}); runs that depend on them are conditional.
+  \item \textbf{Sample sizes.} $50$ episodes per cell give intervals about $\pm0.14$ wide, and
+    floors use $20$. Differences of a few episodes, such as between glimpse orders, are not
+    established.
+  \item \textbf{Other limits.} Final donor layers only; open-loop CEM as the main planner; one
+    \canvit{} checkpoint read through its raw canvas; segmentation maps refitted on a different
+    image distribution and resolution; E3 not run.
+\end{itemize}

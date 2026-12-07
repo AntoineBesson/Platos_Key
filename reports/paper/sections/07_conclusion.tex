@@ -1,5 +1,12 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-\stub{One paragraph, written last: the answer to the title question, with the one number that
-carries it, and what it implies for using shared representations in world models.}
+Can a frozen latent world model plan with a different vision encoder, given a map fitted in
+domain? Not through a rotation: the closed-form rotation and scale that move hidden states
+between language models keep at most $4/50$ \pusht{} successes for any of four donors. A linear
+map keeps about half of native success with \dinothree{}, and a two-layer MLP keeps $40/50$
+against $43/50$ native. Whether a map works is predicted by how well it preserves the ranking of
+nearby states, and by its residual on task frames, not by how well it preserves semantics on
+natural images, where rotation is the better map. Representations are interchangeable for a world
+model only up to a map that keeps precise state distances, and the evidence for convergence
+should be read with that in mind.

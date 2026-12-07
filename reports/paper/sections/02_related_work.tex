@@ -1,23 +1,51 @@
 \section{Related work}
 \label{sec:related}
 
-\stub{Related work, four paragraphs. Outline and the references each one uses:
-\begin{itemize}[leftmargin=*,itemsep=0pt]
-  \item \textbf{Representation convergence and closed-form maps.} Platonic representation
-    hypothesis~\cite{huh2024platonic}; Plato's Key~\cite{hazy2026platoskey}; JEPA
-    proof~\cite{balestriero2026prh}; Jacobian-space rotation~\cite{murphy2026jacobian};
-    similarity measures~\cite{kornblith2019cka}. Point: evidence is mostly geometric, or
-    functional only for language models.
-  \item \textbf{Model stitching.} Stitching layers~\cite{lenc2015equivariance,bansal2021stitching};
-    relative representations~\cite{moschella2023relative}; latent space
-    translation~\cite{maiorca2023lst}; stitching into controllers~\cite{ricciardi2024r3l,
-    ricciardi2025saps,jian2024perceptionstitching}. Point: decoders and policies, not
-    world-model planning.
-  \item \textbf{Latent world models and their encoders.} \dinowm{}~\cite{zhou2025dinowm};
-    Platonic hypothesis on world models~\cite{li2026prhwm} (the closest work: trained MLP adapters
-    between predictor stacks); action ranking in frozen JEPA world models~\cite{zhang2026arcbench};
-    \vjepa{}~\cite{assran2025vjepa2}; earlier latent planners~\cite{hafner2019planet,hansen2024tdmpc2}.
-  \item \textbf{Intuitive physics.} IntPhys~\cite{riochet2018intphys}, IntPhys~2~\cite{bordes2025intphys2}, \vjepa{} surprise~\cite{assran2025vjepa2}.
-  \item \textbf{Active vision.} Glimpse models~\cite{mnih2014ram}; \canvit{}~\cite{berreby2026canvit}.
-    Point: no prior use of a glimpse canvas as the input of a world model.
-\end{itemize}}
+\paragraph{Representation convergence and closed-form maps.} The Platonic representation
+hypothesis~\cite{huh2024platonic} measures convergence with mutual nearest neighbours between
+models, and similarity indices such as CKA~\cite{kornblith2019cka} measure it with kernels. Plato's
+Key~\cite{hazy2026platoskey} turns convergence into a tool: a rotation and a global scale, fitted
+in closed form, move hidden states between language models well enough for the recipient to
+answer questions with them. Rotation-level agreement has also been reported in the Jacobian space
+of language and vision models~\cite{murphy2026jacobian} and proved for JEPAs trained with good
+views~\cite{balestriero2026prh}. For vision encoders, the evidence is mostly geometric. Functional
+tests, where a frozen downstream model uses the mapped features, exist for language models; we
+run one for a vision world model.
+
+\paragraph{Model stitching.} Stitching layers between networks go back to Lenc and
+Vedaldi~\cite{lenc2015equivariance} and have been used to compare representations by what a
+downstream network can do with them~\cite{bansal2021stitching,csiszarik2021similarity}.
+Relative representations~\cite{moschella2023relative} and latent space
+translation~\cite{maiorca2023lst} make stitching zero-shot or closed form. In control,
+stitching has joined encoders and policies trained separately~\cite{ricciardi2024r3l,
+ricciardi2025saps,jian2024perceptionstitching}. These works stitch into decoders, classifiers
+or policies. We stitch into the encoder slot of a frozen world model and measure planning,
+rollouts and action ranking, which use the latent space through a learned dynamics model and a
+distance to a goal.
+
+\paragraph{Latent world models and their encoders.} Latent planners learn dynamics in a
+representation space and plan in it~\cite{hafner2019planet,hansen2024tdmpc2}. \dinowm{}~\cite{
+zhou2025dinowm} trains only the predictor, on frozen \dinotwo{} patch tokens, and plans with CEM;
+\vjepa{}~\cite{assran2025vjepa2} plans with a video JEPA. Li et al.~\cite{li2026prhwm} train
+\dinowm{}-style predictors on several frozen encoders and stitch the predictor layers of two world
+models with trained MLP adapters; we keep one world model frozen, replace only its encoder, and
+use closed-form maps as the default. Zhang and Li~\cite{zhang2026arcbench} show that closed-loop
+replanning hides poor action ranking in frozen JEPA world models, Liu et al.~\cite{
+liu2026decisionfidelity} argue for measuring the decisions of robot world models directly, and
+Alrasheed et al.~\cite{alrasheed2026planninglimits} find that latent rankings hold only a few
+steps beyond the imagined horizon. Ren et al.~\cite{ren2026contentgeometry} argue that the
+latent geometry, not only the content, makes JEPA world models plan. Our rollout and ranking
+measurements follow these points.
+
+\paragraph{Intuitive physics.} IntPhys~\cite{riochet2018intphys} tests whether a model is more
+surprised by physically impossible clips than by matched possible ones. Garrido et
+al.~\cite{garrido2025intuitive} show that video JEPAs pass it by measuring prediction error in
+representation space, while current models are close to chance on IntPhys~2~\cite{
+bordes2025intphys2}. Our E3 reuses that protocol with mapped features in place of the native
+encoder output.
+
+\paragraph{Active vision.} Glimpse-based models build a scene representation from a sequence of
+small views~\cite{mnih2014ram}. \canvit{}~\cite{berreby2026canvit} writes glimpses into a
+canvas of patch tokens, distilled from a \dinothree{} teacher. To our knowledge, no prior work
+uses a glimpse canvas as the input of a world model \todo{re-check before submission, as in
+\cref{sec:intro}}.

@@ -37,3 +37,8 @@
   \parbox[c][#1][c]{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\centering\small
   \textbf{Figure placeholder}\\[2pt] #2\\[4pt]
   \textit{Source: #3}}}}
+
+% Expandable \input for generated table bodies (plain \input breaks \midrule in tabular).
+\makeatletter
+\newcommand{\inputtable}[1]{\@@input #1 }
+\makeatother

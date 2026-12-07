@@ -12,6 +12,10 @@
 \usepackage{subcaption}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\input{figures/style}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
 \usepackage[capitalize,noabbrev]{cleveref}
@@ -30,11 +34,19 @@ Swapping the Eyes of a Frozen World Model\\with a Closed-Form Map}
 \maketitle
 
 \begin{abstract}
-\stub{Abstract. Written last, once Results and Discussion exist. Target: about 150 words.
-One sentence each on the question (are vision embeddings interchangeable for a world model, not
-only for retrieval), the method (closed-form maps from four donor encoders into the DINOv2 space of a
-frozen DINO-WM; a glimpse canvas as donor), the main E1 and E2 findings with episode counts and
-intervals, and the function versus geometry conclusion.}
+Vision encoders trained in different ways are said to converge on representations that are
+the same up to a rotation. We test whether this makes them interchangeable for a latent world
+model. We replace the \dinotwo{} encoder of a frozen \dinowm{} with \dinothree{}, \siglip{},
+\vjepa{} or the glimpse canvas of \canvit{}, map the donor's patch tokens into \dinotwo{} space
+with maps fitted on task frames, from a closed-form rotation to a small MLP, and plan.
+Rotation plus scale fails on \pusht{} for every donor (at most $4/50$ successes against $43/50$
+native); ridge keeps $19/50$ and an MLP $40/50$ with \dinothree{}. Rollout errors shrink rather
+than grow over the horizon, and agreement in ranking candidate actions predicts planning success
+(Spearman $0.94$ over $18$ configurations). A segmentation probe on natural images ranks the
+maps in the opposite order, and a native pose readout fails on every map. A \canvit{} canvas
+plans $28/50$ \pusht{} episodes from one low-resolution view and $33/50$ after eight
+entropy-guided glimpses. Interchangeability for planning needs a map that keeps precise state
+distances, which a rotation does not.
 \end{abstract}
 
 \input{sections/01_introduction}
