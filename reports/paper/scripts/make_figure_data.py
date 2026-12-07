@@ -1,9 +1,11 @@
+# ruff: noqa: E501  (long f-strings that print the numbers quoted in the paper)
 """Build the pgfplots data files and summary numbers of the paper from data/s5/.
 
 Run from reports/paper/: python3 scripts/make_figure_data.py
 Pure standard library (no numpy or scipy), so it runs wherever LaTeX does.
 Writes figures/data/*.dat and prints the numbers quoted in the text.
 """
+
 import csv
 import json
 import math
@@ -16,8 +18,15 @@ SRC = os.path.join(ROOT, "data", "s5")
 OUT = os.path.join(ROOT, "figures", "data")
 os.makedirs(OUT, exist_ok=True)
 
-MAPS = ["procrustes", "pca_procrustes", "ridge", "learned_linear", "mlp",
-        "shuffled_procrustes", "random_orthogonal"]
+MAPS = [
+    "procrustes",
+    "pca_procrustes",
+    "ridge",
+    "learned_linear",
+    "mlp",
+    "shuffled_procrustes",
+    "random_orthogonal",
+]
 MAP_X = {m: i for i, m in enumerate(MAPS)}
 DONORS = ["dinov3", "siglip2", "vjepa2", "canvit"]
 NATIVE = {"pusht": (43, 50), "wall": (30, 50), "point_maze": (49, 50)}
@@ -29,7 +38,7 @@ def binom_cdf(k, n, p):
         return 0.0
     if k >= n:
         return 1.0
-    return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+    return sum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
 
 
 def _bisect(f, target, increasing):
@@ -67,7 +76,7 @@ def ranks(xs):
 def spearman(a, b):
     ra, rb = ranks(a), ranks(b)
     ma, mb = sum(ra) / len(ra), sum(rb) / len(rb)
-    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    cov = sum((x - ma) * (y - mb) for x, y in zip(ra, rb, strict=True))
     va = math.sqrt(sum((x - ma) ** 2 for x in ra))
     vb = math.sqrt(sum((y - mb) ** 2 for y in rb))
     return cov / (va * vb) if va and vb else float("nan")
@@ -88,7 +97,7 @@ print("== E1 open-loop CEM: k/n, success, 95% Clopper-Pearson, retention [boot] 
 for task in ["pusht", "wall", "point_maze"]:
     k0, n0 = NATIVE[task]
     lo, hi = clopper_pearson(k0, n0)
-    print(f"{task} native {k0}/{n0} {k0/n0:.2f} [{lo:.2f}, {hi:.2f}]")
+    print(f"{task} native {k0}/{n0} {k0 / n0:.2f} [{lo:.2f}, {hi:.2f}]")
     for d in DONORS:
         rows = []
         for r in cem:
@@ -97,9 +106,13 @@ for task in ["pusht", "wall", "point_maze"]:
             k, n = int(r["n_successes"]), int(r["n_episodes"])
             lo, hi = clopper_pearson(k, n)
             ret = float(r["retention"])
-            print(f"  {d:8s} {r['map']:20s} {k:2d}/{n} {k/n:.2f} [{lo:.2f}, {hi:.2f}]"
-                  f"  ret {ret:.2f} [{float(r['retention_lo']):.2f}, {float(r['retention_hi']):.2f}]")
-            rows.append((MAP_X[r["map"]], f"{k/n:.3f}", f"{k/n-lo:.3f}", f"{hi-k/n:.3f}", n))
+            print(
+                f"  {d:8s} {r['map']:20s} {k:2d}/{n} {k / n:.2f} [{lo:.2f}, {hi:.2f}]"
+                f"  ret {ret:.2f} [{float(r['retention_lo']):.2f}, {float(r['retention_hi']):.2f}]"
+            )
+            rows.append(
+                (MAP_X[r["map"]], f"{k / n:.3f}", f"{k / n - lo:.3f}", f"{hi - k / n:.3f}", n)
+            )
         rows.sort()
         if rows:
             write(f"e1_{task}_{d}.dat", ["x", "y", "eminus", "eplus", "n"], rows)
@@ -108,11 +121,18 @@ for r in plan:
     if r["planner"] != "cem":
         k, n = int(r["n_successes"]), int(r["n_episodes"])
         lo, hi = clopper_pearson(k, n)
-        print(f"MPC {r['task']} {r['donor']} {r['map']} {k}/{n} [{lo:.2f}, {hi:.2f}] ret {float(r['retention']):.2f}")
+        print(
+            f"MPC {r['task']} {r['donor']} {r['map']} {k}/{n} [{lo:.2f}, {hi:.2f}] ret {float(r['retention']):.2f}"
+        )
 for k, n in [(44, 50), (48, 50)]:
     lo, hi = clopper_pearson(k, n)
     print(f"native MPC {k}/{n} [{lo:.2f}, {hi:.2f}]")
-print("0/20 upper", round(clopper_pearson(0, 20)[1], 3), " 0/50 upper", round(clopper_pearson(0, 50)[1], 3))
+print(
+    "0/20 upper",
+    round(clopper_pearson(0, 20)[1], 3),
+    " 0/50 upper",
+    round(clopper_pearson(0, 50)[1], 3),
+)
 
 # ---------------------------------------------------------------- RQ2 scatter and Spearman
 print("\n== RQ2: Spearman of geometric scores with planning success ==")
@@ -121,31 +141,61 @@ for task in ["pusht", "wall", "point_maze"]:
     succ = [float(r["success"]) for r in rows]
     for key in ["geo_retrieval_top1", "geo_val_residual", "geo_mknn", "geo_cka"]:
         vals = [float(r[key]) for r in rows]
-        print(f"  {task:10s} {key:20s} pooled n={len(rows)} rho={spearman(vals, succ):+.2f}", end="")
+        print(
+            f"  {task:10s} {key:20s} pooled n={len(rows)} rho={spearman(vals, succ):+.2f}", end=""
+        )
         within = []
         for d in ["dinov3", "siglip2"]:
             sub = [(float(r[key]), float(r["success"])) for r in rows if r["donor"] == d]
-            within.append(f"{d} n={len(sub)} {spearman([a for a, _ in sub], [b for _, b in sub]):+.2f}")
+            within.append(
+                f"{d} n={len(sub)} {spearman([a for a, _ in sub], [b for _, b in sub]):+.2f}"
+            )
         print("  within: " + ", ".join(within))
     out = []
     for r in rows:
-        mk = {"procrustes": 0, "pca_procrustes": 1, "ridge": 2, "learned_linear": 3, "mlp": 4,
-              "shuffled_procrustes": 5, "random_orthogonal": 6}[r["map"]]
-        out.append((r["geo_retrieval_top1"], r["geo_val_residual"], r["success"], mk,
-                    DONORS.index(r["donor"])))
+        mk = {
+            "procrustes": 0,
+            "pca_procrustes": 1,
+            "ridge": 2,
+            "learned_linear": 3,
+            "mlp": 4,
+            "shuffled_procrustes": 5,
+            "random_orthogonal": 6,
+        }[r["map"]]
+        out.append(
+            (
+                r["geo_retrieval_top1"],
+                r["geo_val_residual"],
+                r["success"],
+                mk,
+                DONORS.index(r["donor"]),
+            )
+        )
     write(f"rq2_{task}.dat", ["retrieval", "residual", "success", "map", "donor"], out)
 
 # ---------------------------------------------------------------- readouts side by side
-ade = {r["config"]: r for r in json.load(open(os.path.join(SRC, "e1_probe_ade20k_metrics.json")))["rows"]}
-pose = {r["config"]: r for r in json.load(open(os.path.join(SRC, "e1_state_probe_pusht_metrics.json")))["rows"]}
-print("\n== readouts: segmentation retention, pose in-tolerance retention, PushT planning retention ==")
+ade = {
+    r["config"]: r
+    for r in json.load(open(os.path.join(SRC, "e1_probe_ade20k_metrics.json")))["rows"]
+}
+pose = {
+    r["config"]: r
+    for r in json.load(open(os.path.join(SRC, "e1_state_probe_pusht_metrics.json")))["rows"]
+}
+print(
+    "\n== readouts: segmentation retention, pose in-tolerance retention, PushT planning retention =="
+)
 gf = []
 x = 0
 for d in ["dinov3", "siglip2"]:
     for m in ["procrustes", "ridge", "random_orthogonal"]:
         c = f"{d}/{m}"
         pr = [r for r in cem if r["task"] == "pusht" and r["donor"] == d and r["map"] == m][0]
-        seg, pos, pl = float(ade[c]["retention"]), float(pose[c]["retention"]), float(pr["retention"])
+        seg, pos, pl = (
+            float(ade[c]["retention"]),
+            float(pose[c]["retention"]),
+            float(pr["retention"]),
+        )
         print(f"  {c:28s} seg {seg:.3f} pose {pos:.3f} plan {pl:.2f}")
         gf.append((x, f"{seg:.3f}", f"{pos:.3f}", f"{pl:.3f}"))
         x += 1
@@ -162,12 +212,21 @@ for key, v in sorted(g.items()):
     hs = sorted(v)
     a, b = float(v[hs[0]]["mse_ratio"]), float(v[hs[-1]]["mse_ratio"])
     if b > a:
-        rising.append((key, a, b, float(v[hs[-1]]["mse_ratio_lo"]), float(v[hs[-1]]["mse_ratio_hi"])))
+        rising.append(
+            (key, a, b, float(v[hs[-1]]["mse_ratio_lo"]), float(v[hs[-1]]["mse_ratio_hi"]))
+        )
 for task in ["pusht", "wall"]:
     for m in MAPS:
         k = (task, "dinov3", m)
-        rows = [(h, v["mse_ratio"], f"{float(v['mse_ratio'])-float(v['mse_ratio_lo']):.4f}",
-                 f"{float(v['mse_ratio_hi'])-float(v['mse_ratio']):.4f}") for h, v in sorted(g[k].items())]
+        rows = [
+            (
+                h,
+                v["mse_ratio"],
+                f"{float(v['mse_ratio']) - float(v['mse_ratio_lo']):.4f}",
+                f"{float(v['mse_ratio_hi']) - float(v['mse_ratio']):.4f}",
+            )
+            for h, v in sorted(g[k].items())
+        ]
         write(f"roll_{task}_dinov3_{m}.dat", ["k", "ratio", "eminus", "eplus"], rows)
     rk = []
     for m in MAPS:
@@ -184,13 +243,26 @@ print(f"{len(rising)} of {n_cells} cells rise")
 sp_succ = []
 for r in cem:
     if r["task"] in ("pusht", "wall") and (r["task"], r["donor"], r["map"]) in g:
-        sp_succ.append((float(g[(r["task"], r["donor"], r["map"])][1]["rank_spearman"]), float(r["success"]), r["task"]))
+        sp_succ.append(
+            (
+                float(g[(r["task"], r["donor"], r["map"])][1]["rank_spearman"]),
+                float(r["success"]),
+                r["task"],
+            )
+        )
 for task in ["pusht", "wall"]:
     s = [(a, b) for a, b, t in sp_succ if t == task]
-    print(f"ranking Spearman vs planning success, {task}: n={len(s)} rho={spearman([a for a,_ in s],[b for _,b in s]):+.2f}")
-    s = [(float(g[(r['task'], r['donor'], r['map'])][1]['start_rel_residual']), float(r['success'])) for r in cem
-         if r['task'] == task and (r['task'], r['donor'], r['map']) in g]
-    print(f"start residual vs success, {task}: rho={spearman([a for a,_ in s],[b for _,b in s]):+.2f}")
+    print(
+        f"ranking Spearman vs planning success, {task}: n={len(s)} rho={spearman([a for a, _ in s], [b for _, b in s]):+.2f}"
+    )
+    s = [
+        (float(g[(r["task"], r["donor"], r["map"])][1]["start_rel_residual"]), float(r["success"]))
+        for r in cem
+        if r["task"] == task and (r["task"], r["donor"], r["map"]) in g
+    ]
+    print(
+        f"start residual vs success, {task}: rho={spearman([a for a, _ in s], [b for _, b in s]):+.2f}"
+    )
 for task in ["pusht", "wall", "point_maze"]:
     for d in DONORS:
         order = sorted(MAPS, key=lambda m: -float(g[(task, d, m)][1]["rank_spearman"]))
@@ -207,16 +279,33 @@ for r in e2:
     if r["map_fit"] == "per_t" or (t == 1 and r["order"] in ("c2f", "eg_c2f")):
         lo, hi = clopper_pearson(k, n)
         curves[(r["task"], r["order"])].append(
-            (t, f"{float(r['pixels_seen']):.3f}", f"{k/n:.3f}", f"{k/n-lo:.3f}", f"{hi-k/n:.3f}", k))
+            (
+                t,
+                f"{float(r['pixels_seen']):.3f}",
+                f"{k / n:.3f}",
+                f"{k / n - lo:.3f}",
+                f"{hi - k / n:.3f}",
+                k,
+            )
+        )
 for key, rows in sorted(curves.items()):
     rows.sort()
     write(f"e2_{key[0]}_{key[1]}.dat", ["t", "px", "y", "eminus", "eplus", "k"], rows)
-    print(" ", key, [(t, f"{k}/50", y, f"[{float(y)-float(em):.2f}, {float(y)+float(ep):.2f}]") for t, _, y, em, ep, k in rows])
+    print(
+        " ",
+        key,
+        [
+            (t, f"{k}/50", y, f"[{float(y) - float(em):.2f}, {float(y) + float(ep):.2f}]")
+            for t, _, y, em, ep, k in rows
+        ],
+    )
 for r in e2:
     if int(r["n_episodes"]) == 20:
         k, n = int(r["n_successes"]), 20
         lo, hi = clopper_pearson(k, n)
-        print(f"  pilot {r['task']} {r['map_fit'] or 't1-map'} {r['order']} t={r['n_glimpses']} {k}/20 [{lo:.2f}, {hi:.2f}]")
+        print(
+            f"  pilot {r['task']} {r['map_fit'] or 't1-map'} {r['order']} t={r['n_glimpses']} {k}/20 [{lo:.2f}, {hi:.2f}]"
+        )
 
 # ---------------------------------------------------------------- RQ2 without floors
 print("\n== RQ2 without the two floors (real maps only) ==")
@@ -226,22 +315,42 @@ for task in ["pusht", "wall"]:
     s = [float(r["success"]) for r in rows]
     for key in ["geo_retrieval_top1", "geo_val_residual"]:
         v = [float(r[key]) for r in rows]
-        within = [f"{d} n={sum(r['donor'] == d for r in rows)} "
-                  f"{spearman([float(r[key]) for r in rows if r['donor'] == d], [float(r['success']) for r in rows if r['donor'] == d]):+.2f}"
-                  for d in ["dinov3", "siglip2"]]
-        print(f"  {task} {key} pooled n={len(rows)} rho={spearman(v, s):+.2f}  within: {', '.join(within)}")
+        within = [
+            f"{d} n={sum(r['donor'] == d for r in rows)} "
+            f"{spearman([float(r[key]) for r in rows if r['donor'] == d], [float(r['success']) for r in rows if r['donor'] == d]):+.2f}"
+            for d in ["dinov3", "siglip2"]
+        ]
+        print(
+            f"  {task} {key} pooled n={len(rows)} rho={spearman(v, s):+.2f}  within: {', '.join(within)}"
+        )
     # donor-level scores against each donor's ridge success (the one map every donor has)
-    best = {d: float([r for r in rows if r["donor"] == d and r["map"] == "ridge"][0]["success"]) for d in DONORS}
+    best = {
+        d: float([r for r in rows if r["donor"] == d and r["map"] == "ridge"][0]["success"])
+        for d in DONORS
+    }
     for key in ["geo_mknn", "geo_cka"]:
         lvl = {d: float([r for r in rows if r["donor"] == d][0][key]) for d in DONORS}
-        print(f"  {task} {key} per donor {({d: round(lvl[d], 3) for d in DONORS})} "
-              f"vs ridge success {best}: rho={spearman([lvl[d] for d in DONORS], [best[d] for d in DONORS]):+.2f} (n=4)")
+        print(
+            f"  {task} {key} per donor { ({d: round(lvl[d], 3) for d in DONORS}) } "
+            f"vs ridge success {best}: rho={spearman([lvl[d] for d in DONORS], [best[d] for d in DONORS]):+.2f} (n=4)"
+        )
 
 # ---------------------------------------------------------------- E1 table body
-NAMES = {"procrustes": "rotation", "pca_procrustes": "PCA-$k$", "ridge": "ridge",
-         "learned_linear": "learned linear", "mlp": "MLP", "shuffled_procrustes": "shuffled (floor)",
-         "random_orthogonal": "random (floor)"}
-DNAMES = {"dinov3": r"\dinothree{}", "siglip2": r"\siglip{}", "vjepa2": r"\vjepa{}", "canvit": r"\canvit{} $t{=}1$"}
+NAMES = {
+    "procrustes": "rotation",
+    "pca_procrustes": "PCA-$k$",
+    "ridge": "ridge",
+    "learned_linear": "learned linear",
+    "mlp": "MLP",
+    "shuffled_procrustes": "shuffled (floor)",
+    "random_orthogonal": "random (floor)",
+}
+DNAMES = {
+    "dinov3": r"\dinothree{}",
+    "siglip2": r"\siglip{}",
+    "vjepa2": r"\vjepa{}",
+    "canvit": r"\canvit{} $t{=}1$",
+}
 idx = {(r["task"], r["donor"], r["map"], r["planner"]): r for r in plan}
 
 
@@ -252,8 +361,10 @@ def cell(task, d, m, planner="cem", ret=True):
     k, n = r["n_successes"], r["n_episodes"]
     if not ret:
         return f"{k}/{n}"
-    return (f"{k}/{n} & {float(r['retention']):.2f} "
-            f"[{float(r['retention_lo']):.2f}, {float(r['retention_hi']):.2f}]")
+    return (
+        f"{k}/{n} & {float(r['retention']):.2f} "
+        f"[{float(r['retention_lo']):.2f}, {float(r['retention_hi']):.2f}]"
+    )
 
 
 lines = []
@@ -261,11 +372,15 @@ for d in DONORS:
     maps = [m for m in MAPS if ("pusht", d, m, "cem") in idx]
     for i, m in enumerate(maps):
         lead = rf"\multirow{{{len(maps)}}}{{*}}{{{DNAMES[d]}}}" if i == 0 else ""
-        lines.append(f"{lead} & {NAMES[m]} & {cell('pusht', d, m)} & {cell('wall', d, m)} & "
-                     f"{cell('point_maze', d, m, ret=False)} \\\\")
+        lines.append(
+            f"{lead} & {NAMES[m]} & {cell('pusht', d, m)} & {cell('wall', d, m)} & "
+            f"{cell('point_maze', d, m, ret=False)} \\\\"
+        )
     lines.append(r"\midrule")
-lines.append(rf"\dinothree{{}} & ridge, MPC & {cell('pusht', 'dinov3', 'ridge', 'mpc_cem')} & "
-             rf"{cell('wall', 'dinov3', 'ridge', 'mpc_cem')} & -- \\")
+lines.append(
+    rf"\dinothree{{}} & ridge, MPC & {cell('pusht', 'dinov3', 'ridge', 'mpc_cem')} & "
+    rf"{cell('wall', 'dinov3', 'ridge', 'mpc_cem')} & -- \\"
+)
 with open(os.path.join(OUT, "tab_e1_body.tex"), "w") as f:
     f.write("% Generated by scripts/make_figure_data.py from data/s5/e1_plan_summary.csv.\n")
     f.write("\n".join(lines) + "\n")
