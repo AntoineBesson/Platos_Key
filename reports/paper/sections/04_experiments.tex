@@ -171,7 +171,7 @@ describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
     within \pusht{}'s success tolerance. Two more readouts separate ``the pose is gone'' from
     ``the native readout cannot find it'': one trained on each donor's own tokens, which also
     tells whether the donor encodes the pose at all and so covers part of a donor-native
-    ceiling, and one trained on each map's output (coded, not run yet).
+    ceiling, and one trained on each map's output.
 \end{itemize}
 
 \subsection{E2: planning from glimpses}
@@ -373,8 +373,9 @@ same code and seeds give the same plans up to GPU floating-point differences.
 block failed on a full disk, preparation jobs cached only the (donor, layer, map) triples that
 some job reads; \vjepa{} feature caches were deleted once all its maps were fitted (rollouts
 encode frames on the fly); E2 canvas caches are built, fitted and deleted one (order, $t$) at a
-time. The middle-layer sweep of the plan is deferred until more storage is available
-\todo{update if run}.
+time. The middle-layer sweep of the plan was cut to rollouts on \pusht{} for \dinothree{} and
+\siglip{} with rotation and ridge (layers $6$, $8$, $10$ and final, $2.3$ GPU hours, run on 7
+December); planning at middle layers was not run.
 
 \paragraph{Checks before E2.} Before any E2 job, the real-weight tests of the canvas builder
 were run: at $t=1$ the canvas equals the E1 \canvit{} donor, and the released ADE20K canvas
@@ -410,8 +411,8 @@ configuration before any E1 result (commit \texttt{aae4031}) and is not in this 
   \item \textbf{Informative tasks.} \pmaze{} turned out to be solvable by a floor, so H1's ``two
     of three tasks'' means in practice ``both informative tasks'' (\pusht{} and \wall{}). The
     threshold is unchanged.
-  \item \textbf{Donor layers.} All reported runs use the final layer (\cref{sec:protocol:history},
-    storage).
+  \item \textbf{Donor layers.} All planning runs use the final layer; middle layers were run for
+    \pusht{} rollouts only (\cref{sec:protocol:history}, storage).
   \item \textbf{Grid.} The recipient grid is $14\times14$, not the $16\times16$ assumed in the
     plan; all donors were matched to it without resizing.
   \item \textbf{Added tests.} The segmentation and pose readouts were not in the plan; they were
@@ -427,8 +428,9 @@ Map fits are closed-form or short trainings and take minutes. One native \pusht{
 takes about $196$ seconds on a P100; a swapped episode takes longer because the donor is larger
 (about $276$ seconds with \dinothree{}). Each block was estimated before submission from these
 timings (\texttt{pkw.run.sweep}), and the estimates are logged with the approvals. The S5 blocks used
-about $186$ GPU hours, counted in P100 hours where jobs ran on both kinds of GPU: smoke tests
+about $189$ GPU hours, counted in P100 hours where jobs ran on both kinds of GPU: smoke tests
 $0.8$; E1 first block (rotation, ridge and floors for two donors) $44.9$; segmentation and pose
 readouts $0.8$; more donors (\vjepa{}, \canvit{}) $19.5$; trained-map ablation $40.4$; rollouts
-$8.2$; MPC $8.9$; E2 pilots $6.3$ and $6.0$; E2 orders $50.2$. E0 is not included
+$8.2$; MPC $8.9$; E2 pilots $6.3$ and $6.0$; E2 orders $50.2$; and, on 7 December, the
+retrained pose readout $0.7$ and middle-layer rollouts $2.3$. E0 is not included
 (\texttt{docs/EXPERIMENTS.md} gives its time per episode).

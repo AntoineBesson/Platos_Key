@@ -1,0 +1,10 @@
+config,in_tolerance_native_readout,in_tolerance_retrained_readout,n_test
+native_dinov2,0.605,,1000
+dinov3/procrustes,0.004,0.639,1000
+dinov3/ridge,0.002,0.551,1000
+dinov3/random_orthogonal,0.000,0.640,1000
+siglip2/procrustes,0.000,0.544,1000
+siglip2/ridge,0.002,0.317,1000
+siglip2/random_orthogonal,0.000,0.554,1000
+dinov3/own_probe,,0.669,1000
+siglip2/own_probe,,0.578,1000

@@ -43,7 +43,7 @@ Rotation plus scale fails on \pusht{} for every donor (at most $4/50$ successes 
 native); ridge keeps $19/50$ and an MLP $40/50$ with \dinothree{}. Rollout errors shrink rather
 than grow over the horizon, and agreement in ranking candidate actions predicts planning success
 (Spearman $0.94$ over $18$ configurations). A segmentation probe on natural images ranks the
-maps in the opposite order, and a native pose readout fails on every map. A \canvit{} canvas
+maps in the opposite order, and a native pose readout fails on every map although a retrained one finds the pose. A \canvit{} canvas
 plans $28/50$ \pusht{} episodes from one low-resolution view and $33/50$ after eight
 entropy-guided glimpses. Interchangeability for planning needs a map that keeps precise state
 distances, which a rotation does not.

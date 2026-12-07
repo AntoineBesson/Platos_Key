@@ -165,6 +165,16 @@ counts the bias that the map shares between frames, which planning does not see
 (\cref{sec:method:function}); the mapped-target ratio $\tilde\rho(k)$ needs a rerun
 (\cref{sec:protocol:controls}, item g). \todo{$\tilde\rho(k)$ after the rerun.}
 
+\paragraph{Middle donor layers.} On \pusht{}, rollouts with maps fitted on donor layers $6$, $8$
+and $10$ ($200$ windows each, no planning run) show that the layer matters for \siglip{} and
+little for \dinothree{}. With ridge, the \siglip{} ratio at steps $1$, $5$ and $10$ is $3.9$,
+$2.6$ and $2.0$ from layer $6$ against $7.3$, $3.8$ and $2.9$ from the final layer, about the
+level of the final \dinothree{} layer; \dinothree{} ridge goes from $3.6$ at layer $6$ to $4.2$
+at the final layer at step $1$. The \siglip{} rotation stays poor at every layer ($24$ to $38$ at
+step $1$). The ratio falls with the horizon at every layer. Since ranking and residual track
+planning (\cref{sec:results:rq2}), a middle \siglip{} layer may plan better than the final one;
+this is untested \todo{planning at middle layers needs a compute approval}.
+
 \paragraph{Verdict on H3.} H3 predicted that swap errors compound. For real maps on the two
 informative tasks they do not: in $39$ of the $40$ real-map cells the ratio is lower at the last horizon
 than at the first, which is the outcome the plan read as ``the predictor absorbs the shift''.
@@ -248,13 +258,20 @@ position error $16.4$, median angle error $6.2^\circ$). On mapped tokens it puts
 angle errors from $14^\circ$ to $71^\circ$; the random floors give $181$ to $187$. Ridge has the
 smaller errors for both donors, as in planning. A readout trained on each donor's own tokens puts
 $66.9\%$ (\dinothree{}) and $57.8\%$ (\siglip{}) of frames within tolerance, so both donors encode
-the pose about as well as \dinotwo{}; the maps move it to a place where the native readout does
-not look. A readout trained on each map's output would tell whether the pose survives the map
-at all \todo{run the coded \texttt{--mapped-own} readout, about $0.2$ GPU hours}.
+the pose about as well as \dinotwo{}. A readout of the same form retrained on each map's output
+(same $3{,}000$ fit frames, $1{,}000$ test frames) recovers the pose: $63.9\%$ within tolerance
+after the \dinothree{} rotation and $55.1\%$ after ridge, $54.4\%$ and $31.7\%$ for \siglip{},
+against $60.5\%$ native. The random orthogonal floor keeps it too ($64.0\%$ and $55.4\%$), as it
+must: an orthogonal map is invertible, so a linear readout trained after it loses nothing. Ridge
+is the only map that loses pose information, through its shrinkage, and it is also the map that
+plans best of the three. The maps therefore move the pose rather than destroy it, and whether
+the information survives the map does not predict planning: the random rotation keeps all of it
+and plans $0/20$.
 
-\paragraph{Who reads matters more than what is read.} Taken together, the static pose readout
-fails on mapped tokens where planning with the same ridge maps keeps $19/50$ and $9/50$
-\pusht{} episodes. The two read the same precise state; they differ in who reads it. The static
+\paragraph{Who reads matters more than what is read.} Taken together, the pose is present in
+the mapped tokens of every map, a readout trained on native tokens cannot find it, and the frozen
+world model can use it only when the map puts it close to where \dinotwo{} puts it: ridge keeps
+$19/50$ and $9/50$ \pusht{} episodes, rotation $2/50$ and $0/50$, the random rotation none. The two read the same precise state; they differ in who reads it. The static
 head compares a mapped frame with what native frames look like, so it is hit by every error of
 the map, including the part shared by all frames. The planner compares a mapped start with a
 mapped goal through a predictor (\cref{eq:cost}), so a shared error cancels and only errors in

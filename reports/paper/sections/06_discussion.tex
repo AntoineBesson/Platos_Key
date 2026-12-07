@@ -10,12 +10,14 @@ error (\cref{sec:results:rollouts}). Ranking is where maps differ most, and rank
 predicts planning success better than any other measurement we took. A map is good for planning
 when the distances it produces between nearby states keep the order the native distances have.
 
-\paragraph{Why a rotation keeps semantics and loses pose.} On ADE20K, rotation keeps $95\%$ of
+\paragraph{Why a rotation keeps semantics but not usable pose.} On ADE20K, rotation keeps $95\%$ of
 \dinothree{}'s segmentation mIoU and beats ridge; on \pusht{} it plans $2/50$ episodes against
 ridge's $19/50$. A rotation with a single scale preserves the angles and norm ratios of the donor
-space, which is enough for a linear class probe whose classes are separated by large margins. It
-cannot rescale the directions that encode small pose differences, which in the donor may be weak
-and in \dinotwo{} strong. Ridge fits each output direction separately and can do that, at the cost
+space, which is enough for a linear class probe whose classes are separated by large margins. The pose
+is not lost either: a readout retrained on rotated tokens finds it as well as the native readout
+finds it in native tokens. What a rotation cannot do is rescale the directions that encode small
+pose differences, which in the donor may be weak and in \dinotwo{} strong, so the frozen predictor
+and the latent distance of \cref{eq:cost} do not see them at the right size. Ridge fits each output direction separately and can do that, at the cost
 of shrinking token contrast, which may be why it segments worse. A small MLP fits both. This
 reading is a hypothesis: the same-domain object-mask readout and the noise calibration
 (\cref{sec:protocol:controls}, items a and h) would test it.
@@ -65,7 +67,7 @@ canvas is kept across replanning rounds, the closed-loop question, is still open
   \item \textbf{Sample sizes.} $50$ episodes per cell give intervals about $\pm0.14$ wide, and
     floors use $20$. Differences of a few episodes, such as between glimpse orders, are not
     established.
-  \item \textbf{Other limits.} Final donor layers only; open-loop CEM as the main planner; one
+  \item \textbf{Other limits.} Final donor layers for planning (middle layers in \pusht{} rollouts only); open-loop CEM as the main planner; one
     \canvit{} checkpoint read through its raw canvas; segmentation maps refitted on a different
     image distribution and resolution; E3 not run.
 \end{itemize}
