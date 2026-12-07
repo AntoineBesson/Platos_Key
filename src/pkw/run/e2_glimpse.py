@@ -133,6 +133,8 @@ def run(
     sw = SwappedEncoder(rec, latent_map, layer=-1)
     m = plan_run(job, ckpt_base, out, encoder=sw, run_plan=run_plan, map_meta=map_meta)
     m.update({k: job[k] for k in ("order", "n_glimpses", "glimpse_seed", "mode")})
+    if "map_fit" in job:  # per-t map; the summary keeps it apart from the t1-map runs
+        m["map_fit"] = job["map_fit"]
     m.update(rec.summary())
     write_metrics(out, m)
     return m

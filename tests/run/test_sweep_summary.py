@@ -243,3 +243,38 @@ def test_prep_fits_canvas_donors_one_at_a_time_and_drops_their_caches(tmp_path, 
     calls.clear()
     prep.main([*argv, "--ckpt-base", "c", "--data-dir", "d"])
     assert [c[0] for c in calls] == [["canvit"]]  # canvas maps exist: nothing recached
+
+
+def test_e2_summary_separates_t1_map_and_per_t_runs_from_config(tmp_path):
+    """Regression (7 Dec): metrics.json lacked map_fit, so pilot t1-map runs were pooled with
+    per-t runs at the same glimpse count. config.yaml has it."""
+    import json
+
+    import yaml
+
+    from pkw.run.summary import summarize_plan
+
+    fields = ("task", "donor", "layer", "map", "map_fit", "order", "n_glimpses", "mode", "planner")
+    for i, (mf, succ) in enumerate([(None, 0), ("per_t", 4)]):
+        d = tmp_path / "e2_glimpse" / f"run{i}"
+        d.mkdir(parents=True)
+        job = {
+            "task": "pusht",
+            "donor": "canvit",
+            "layer": -1,
+            "map": "ridge",
+            "order": "c2f",
+            "n_glimpses": 4,
+            "mode": "fresh",
+            "planner": "cem",
+            "seed": 99,
+            "key": f"k{i}",
+        }
+        if mf:
+            job["map_fit"] = mf
+        (d / "config.yaml").write_text(yaml.safe_dump(job))
+        met = {k: v for k, v in job.items() if k != "map_fit"}
+        (d / "metrics.json").write_text(json.dumps({**met, "n_successes": succ, "n_episodes": 5}))
+    rows = summarize_plan("e2_glimpse", tmp_path, e0_root=tmp_path / "e0", group_fields=fields)
+    by = {r["map_fit"]: r["n_successes"] for r in rows}
+    assert by == {None: 0, "per_t": 4}
