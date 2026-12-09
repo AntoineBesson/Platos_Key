@@ -79,12 +79,14 @@ The two kinds of test can disagree for structural reasons.
     the scene, which is the distance the planner relies on (\cref{eq:cost}). Recent work argues
     that this latent geometry is what makes planning work in JEPA world
     models~\cite{ren2026contentgeometry}.
-  \item \textbf{Shared bias cancels in planning.} The goal is mapped too, so any error of
-    $\mapf$ that is the same for every frame cancels in \cref{eq:cost}. Planning needs mapped
-    \emph{distances} to be consistent, not mapped tokens to equal native ones. A test that
-    compares mapped tokens with native tokens, such as a native readout or a rollout scored
-    against native targets, penalizes exactly the bias that planning ignores. We therefore
-    score rollouts against both targets (\cref{sec:protocol:e1}).
+  \item \textbf{Shared bias may partly cancel in planning.} The goal is mapped too, so an error
+    of $\mapf$ that is the same for every frame enters both sides of \cref{eq:cost}. It would
+    cancel if the cost compared mapped tokens directly; it does not fully cancel here, because
+    the mapped start goes through the frozen nonlinear predictor first. A test that compares
+    mapped tokens with native tokens, such as a native readout or a rollout scored against
+    native targets, counts all of that bias, while planning counts only what the predictor
+    turns into a difference from the mapped goal. We therefore score rollouts against both
+    targets (\cref{sec:protocol:e1}).
   \item \textbf{Dynamics.} The predictor was trained only on native latents. It may pull slightly
     off-distribution inputs back toward familiar states, so a functional test can recover from
     an error that a static readout exposes; or it may amplify the error over the horizon.

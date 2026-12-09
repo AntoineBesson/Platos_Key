@@ -4,18 +4,21 @@
 \paragraph{What a world model needs from a swapped encoder.} The three requirements of
 \cref{sec:intro} order the results. State precision explains why rotation fails on \pusht{} and
 partly works on \wall{}: the block's angle and position must be right within tight tolerances,
-the agent's side of a wall need not be. Dynamics turned out not to be the bottleneck: for real
-maps the predictor damps the input error rather than amplifying it, at least relative to its own
-error (\cref{sec:results:rollouts}). Ranking is where maps differ most, and ranking agreement
-predicts planning success better than any other measurement we took. A map is good for planning
+the agent's side of a wall need not be. Dynamics were not the main bottleneck on \pusht{} and
+\wall{}, where for real maps the predictor damps the input error relative to its own error; on
+\pmaze{} the error of the best maps does grow over $10$ steps, by up to $1.7$ times
+(\cref{sec:results:rollouts}), so this may not hold for longer horizons. Ranking is where maps
+differ most, and ranking agreement predicts planning success about as well as the in-domain
+residual and retrieval do. A map is good for planning
 when the distances it produces between nearby states keep the order the native distances have.
 
 \paragraph{Why a rotation keeps semantics but not usable pose.} On ADE20K, rotation keeps $95\%$ of
 \dinothree{}'s segmentation mIoU and beats ridge; on \pusht{} it plans $2/50$ episodes against
 ridge's $19/50$. A rotation with a single scale preserves the angles and norm ratios of the donor
 space, which is enough for a linear class probe whose classes are separated by large margins. The pose
-is not lost either: a readout retrained on rotated tokens finds it as well as the native readout
-finds it in native tokens. What a rotation cannot do is rescale the directions that encode small
+is mostly kept too: a readout retrained on rotated tokens finds it about as well as the native
+readout finds it in native tokens, although the semi-orthogonal projection drops half the donor
+directions. What a rotation cannot do is rescale the directions that encode small
 pose differences, which in the donor may be weak and in \dinotwo{} strong, so the frozen predictor
 and the latent distance of \cref{eq:cost} do not see them at the right size. Ridge fits each output direction separately and can do that, at the cost
 of shrinking token contrast, which may be why it segments worse. A small MLP fits both. This
@@ -23,8 +26,10 @@ reading is a hypothesis: the same-domain object-mask readout and the noise calib
 (\cref{sec:protocol:controls}, items a and h) would test it.
 
 \paragraph{Geometry is not one thing.} The project started from the expectation that geometric
-scores would predict function poorly (H2). In domain, they predict it well: the val residual and
-retrieval of a map fitted on task frames rank maps nearly as planning does. The disagreement
+scores would predict function poorly (H2). In domain, the data do not support that: the val
+residual and retrieval of a map fitted on task frames rank maps nearly as planning does, although
+these scores are close to what the maps were fitted to minimize, and the correlations are
+exploratory. The disagreement
 appears with the readout. A segmentation probe on natural images ranks map types in the opposite
 order, and a native pose readout fails for every map while the planner succeeds with some. The
 lesson for work on representation convergence is that ``the maps preserve geometry'' needs to

@@ -62,8 +62,9 @@ intervals throughout E1. On \pmaze{} our open-loop number is $18$ points above t
     blocks. Open-loop CEM unless stated; the MPC row is divided by native MPC ($44/50$ and
     $48/50$) and is conditional on its selection (\cref{sec:protocol:deviations}). A bootstrap
     interval of $[0, 0]$ only says that no block had a success; the Clopper--Pearson upper bound
-    of the success rate is $0.07$ at $0/50$ and $0.17$ at $0/20$. \pmaze{} retention is omitted
-    because a floor succeeds there.}
+    of the success rate is $0.07$ at $0/50$ and $0.17$ at $0/20$. Floors ran $20$ episodes (seeds
+    $99$ to $102$); their retention divides by the $50$-episode native rate, not by native on those
+    $20$ episodes. \pmaze{} retention is omitted because a floor succeeds there.}
   \label{tab:e1}
   \begin{tabular}{@{}llcccc c@{}}
     \toprule
@@ -105,13 +106,14 @@ MLP above the two linear maps, the two linear maps above rotation and PCA-$k$, a
 near the floors. \todo{paired differences with intervals need the per-episode logs on the
 cluster; the raw differences are the successes in \cref{tab:e1} minus native.}
 
-\paragraph{Donors.} With ridge, the only map run for all four donors, \pusht{} success is
+\paragraph{Donors.} Rotation and ridge were run for all four donors. With ridge, \pusht{} success is
 $28/50$ for \canvit{} at $t=1$, $19/50$ for \dinothree{}, and $9/50$ for both \siglip{} and
 \vjepa{}. \canvit{} was distilled from a \dinothree{} ViT-B teacher, and its one-glimpse canvas
 is a low-resolution view of the whole frame (\cref{sec:method:canvas}); the intervals of
 \canvit{} and \dinothree{} overlap ([0.41, 0.70] and [0.25, 0.53]), so we do not read the gap as
 a ranking. \vjepa{} ties with \siglip{} for the lowest ridge success on \pusht{} and has the lowest
-rotation success on \wall{} ($3/50$), as expected from a video encoder fed a static clip (\cref{sec:method:donors}).
+rotation success on \wall{} ($3/50$), consistent with a video encoder fed a static clip (\cref{sec:method:donors}); with
+ridge it plans $17/50$ on \wall{}, the same as \canvit{} rotation, and $48/50$ on \pmaze{}.
 
 \paragraph{Closed loop.} MPC with \dinothree{} ridge reaches $26/50$ on \pusht{} ($0.52$
 [0.37, 0.66], retention $0.59$ [0.47, 0.74] against native MPC) and $48/50$ on \wall{}, equal
@@ -121,12 +123,24 @@ are conditional on choosing \dinothree{} ridge from the open-loop table
 (\cref{sec:protocol:deviations}).
 
 \paragraph{Verdict on H1.} H1 asked for one donor with rotation plus scale keeping $70\%$ of
-native success on two of three tasks, which in practice means both informative tasks. No donor
-does: the best rotation retention on \pusht{} is $0.09$. The fallback in the plan compares ridge
-and trained maps. Linear maps do not pass on \pusht{} for any donor (best: \canvit{} ridge, $0.65$
-[0.45, 0.84]). The \dinothree{} MLP passes on both point estimates ($0.93$ on \pusht{}, $0.80$
-on \wall{}), with a \wall{} interval of [0.44, 1.25] that does not exclude either answer. The
-supported claim is therefore narrower than the plan's fallback: \dinothree{} tokens carry
+native success on two of three tasks. We count only Procrustes as ``rotation plus scale''; PCA-$k$
+adds a truncation and is reported next to it. Restricting H1 to the two informative tasks was
+decided after seeing that a floor solves \pmaze{} (\cref{sec:protocol:deviations}), and it changes
+the verdict, so we give both readings.
+
+\emph{Literal rule, three tasks.} Rotation passes on \pmaze{} for every donor (retention $0.78$
+to $1.02$), and on \wall{} it reaches $0.67$ [0.39, 1.04] with
+\dinothree{}, just under the threshold with an interval that includes it (PCA-$k$: $0.70$). So the
+rotation part fails at the point estimate, narrowly for \dinothree{}. The plan's fallback, ``shared
+up to a linear map'', is met: \dinothree{} ridge keeps $0.90$ [0.71, 1.06] on \wall{} and $0.96$ on
+\pmaze{}, and \siglip{} MLP and \dinothree{} learned linear also pass two of three at the point
+estimate. A \pmaze{} pass, however, is matched by the shuffled floor ($18/20$).
+
+\emph{Informative tasks, \pusht{} and \wall{}.} No donor passes with rotation: the best rotation
+retention on \pusht{} is $0.09$. Linear maps do not pass on \pusht{} for any donor (best: \canvit{}
+ridge, $0.65$ [0.45, 0.84]). The \dinothree{} MLP passes on both point estimates ($0.93$ on
+\pusht{}, $0.80$ on \wall{}), with a \wall{} interval of [0.44, 1.25] that does not exclude either
+answer. Under this reading the supported claim is narrower than the plan's fallback: \dinothree{} tokens carry
 what \dinowm{} needs to plan on these tasks, and a small nonlinear map fitted in domain can
 move it into \dinotwo{} space; a rotation cannot, and a linear map moves about half of it on
 \pusht{}. The pivot rule (retention under $20\%$ everywhere) was not triggered. None of the
@@ -148,15 +162,18 @@ remaining gap a near-identity map or noise of the same size would also lose.
   \label{fig:horizon}
 \end{figure}
 
-\paragraph{Errors shrink over the horizon.} For \dinothree{} on \pusht{}, the ratio at the first
+\paragraph{Relative error falls over the horizon on \pusht{} and \wall{}.} For \dinothree{} on \pusht{}, the ratio at the first
 world-model step is $1.67$ [1.58, 1.76] for the MLP, $4.24$ [3.90, 4.58] for ridge, $8.61$
 [7.92, 9.32] for rotation and $44.1$ for the random floor; at step $10$ it is $1.24$, $1.99$,
 $3.58$ and $11.4$ (\cref{fig:horizon}). The same fall holds in all $28$ \pusht{} cells (four
 donors, five maps, two floors) and in $21$ of the $28$ \wall{} cells. On \wall{} the
 exceptions are the floors, whose ratio grows (random orthogonal from about $255$ to about $305$
 for every donor), and one real map, \vjepa{} MLP ($1.98$ to $3.08$ [1.19, 6.71]). On \pmaze{},
-the linear and MLP maps rise slightly by step $10$ (for example \dinothree{} ridge from $1.24$
-to $1.64$ [1.26, 2.13]) while rotation and PCA-$k$ fall from a much higher start.
+which is uninformative for planning but not for rollouts, $10$ of the $20$ real-map cells rise by
+step $10$, and they are the maps that work: every ridge, learned linear and MLP cell except
+\vjepa{} ridge and learned linear (for example \dinothree{} MLP from $1.07$ to $1.35$ [1.08, 1.74],
+\canvit{} ridge from $1.37$ to $2.34$, \vjepa{} MLP from $1.14$ to $1.64$). Rotation and PCA-$k$
+fall there from a much higher start.
 
 Two cautions apply. The ratio is relative: native prediction error also grows with the
 horizon, so a falling ratio means that the swapped error grows more slowly than the native one,
@@ -175,11 +192,13 @@ step $1$). The ratio falls with the horizon at every layer. Since ranking and re
 planning (\cref{sec:results:rq2}), a middle \siglip{} layer may plan better than the final one;
 this is untested \todo{planning at middle layers needs a compute approval}.
 
-\paragraph{Verdict on H3.} H3 predicted that swap errors compound. For real maps on the two
-informative tasks they do not: in $39$ of the $40$ real-map cells the ratio is lower at the last horizon
-than at the first, which is the outcome the plan read as ``the predictor absorbs the shift''.
-Errors from the random floor do compound on \wall{}. The verdict holds for $\rho(k)$ only until
-$\tilde\rho(k)$ is run.
+\paragraph{Verdict on H3.} H3 predicted that swap errors compound. Over all three tasks the
+ratio is lower at the last horizon than at the first in $49$ of the $60$ real-map cells. On
+\pusht{} and \wall{} it falls in $39$ of $40$, the outcome the plan read as ``the predictor absorbs
+the shift''; on \pmaze{} it rises in $10$ of $20$, for the linear and MLP maps, by a factor of up to
+$1.7$ over $10$ steps. H3 is therefore not supported on \pusht{} and \wall{} and partly supported
+on \pmaze{}, for the maps whose start error is smallest. Errors from the random floor also
+compound on \wall{}. The verdict concerns $\rho(k)$ only until $\tilde\rho(k)$ is run.
 
 \paragraph{Ranking follows planning.} Ranking agreement orders the maps in the same way for
 every donor and task: MLP first, then ridge and learned linear, then rotation and PCA-$k$,
@@ -190,8 +209,9 @@ the random floor, and the best candidate agrees with the native choice in $54.5\
 $5.5\%$ and $0.5\%$ of the $200$ windows (chance $6.25\%$). On \wall{} every real map ranks well
 (rotation $0.88$, MLP $0.97$ with \dinothree{}), which matches rotation planning on \wall{} but
 not on \pusht{}. Across the $18$ configurations of each task, ranking agreement correlates with
-planning success at Spearman $0.94$ on \pusht{} and $0.93$ on \wall{}. Of the measurements in
-this paper, it is the one that predicts planning best. \todo{bootstrap intervals for ranking
+planning success at Spearman $0.94$ on \pusht{} and $0.93$ on \wall{}, about as well as the
+in-domain residual ($-0.91$, $-0.81$) and retrieval ($0.72$, $0.95$) of \cref{sec:results:rq2};
+at $n=18$ these are indistinguishable, and all are exploratory. \todo{bootstrap intervals for ranking
 agreement from the full rollout summary.}
 
 \subsection{Geometry versus function (RQ2)}
@@ -216,11 +236,18 @@ and $-0.62$ and retrieval $0.56$ and $0.91$; within one donor across its five re
 residual gives between $-0.80$ and $-0.90$ for both \dinothree{} and \siglip{} on both tasks.
 mKNN and CKA are computed on the unmapped tokens, so they are the same for every map of a donor
 and cannot rank maps; across four donors they are too few to test. With $5$ to $18$ points,
-these correlations are exploratory (\cref{sec:protocol:stats}).
+these correlations are exploratory (\cref{sec:protocol:stats}). Pooled over \pusht{} and \wall{}
+with a percentile bootstrap over configurations ($10{,}000$ resamples), retrieval gives $0.74$
+[0.50, 0.89] and the residual $-0.86$ [$-0.92$, $-0.75$] over $36$ configurations, and $0.59$
+[0.26, 0.80] and $-0.79$ [$-0.89$, $-0.57$] over the $28$ real maps; per task without floors,
+\pusht{} retrieval gives $0.56$ [0.00, 0.86]. Both scores are close to what the maps were fitted to
+minimize on the same kind of frames, so part of their agreement with planning is by construction.
 
 \paragraph{Verdict on H2.} H2 predicted a Spearman correlation below $0.5$ between retrieval or
-mKNN and planning. For retrieval it is above $0.5$ in every view we computed, so H2 fails for
-the in-domain, map-dependent scores. For mKNN it holds only trivially, because mKNN does not
+mKNN and planning. For retrieval the point estimate is above $0.5$ in every view we computed, but
+the real-map intervals reach below it ([0.00, 0.86] on \pusht{}, [0.26, 0.80] pooled). H2 is
+therefore not supported for the map-dependent, in-domain scores, as an exploratory result
+($n=14$ to $36$), rather than refuted. For mKNN it holds only trivially, because mKNN does not
 depend on the map. The gap between geometry and function that H2 expected is not in the in-domain
 scores; it appears when the readout changes, as the next paragraphs show.
 
@@ -243,7 +270,8 @@ the numbers are $0.559$ [0.541, 0.577] and $0.373$ [0.361, 0.389] (\cref{fig:geo
 keep under $0.02$. On \pusht{} planning the order is reversed: rotation $2/50$ and $0/50$, ridge
 $19/50$ and $9/50$. The ridge maps on ADE20K have the lower val residual ($0.65$ against $0.79$
 for \dinothree{}) and still segment worse, so on natural images even the residual does not
-predict the readout. These are map \emph{types} fitted on different data, domain and resolution
+predict the readout; retrieval top-1 is $1.0$ for both \dinothree{} ADE20K maps, so it cannot
+separate them there. These are map \emph{types} fitted on different data, domain and resolution
 (\cref{sec:method:function}); the same-domain test with the \pusht{} maps, object masks on
 \pusht{} frames, has not been run (\cref{sec:protocol:controls}, item h). A probe trained on each
 donor's own tokens reaches $1.18$ (\dinothree{}) and $0.71$ (\siglip{}) of native mIoU, so
@@ -261,23 +289,28 @@ $66.9\%$ (\dinothree{}) and $57.8\%$ (\siglip{}) of frames within tolerance, so 
 the pose about as well as \dinotwo{}. A readout of the same form retrained on each map's output
 (same $3{,}000$ fit frames, $1{,}000$ test frames) recovers the pose: $63.9\%$ within tolerance
 after the \dinothree{} rotation and $55.1\%$ after ridge, $54.4\%$ and $31.7\%$ for \siglip{},
-against $60.5\%$ native. The random orthogonal floor keeps it too ($64.0\%$ and $55.4\%$), as it
-must: an orthogonal map is invertible, so a linear readout trained after it loses nothing. Ridge
-is the only map that loses pose information, through its shrinkage, and it is also the map that
-plans best of the three. The maps therefore move the pose rather than destroy it, and whether
-the information survives the map does not predict planning: the random rotation keeps all of it
-and plans $0/20$.
+against $60.5\%$ native. The random orthogonal floor keeps most of it too ($64.0\%$ and
+$55.4\%$). With $\dsrc>\dtgt$ every rotation here, fitted or random, is a semi-orthogonal
+projection that keeps $384$ of $768$ donor directions (\cref{sec:method:maps}), so all three maps
+lose some pose information: each retrained readout is a few points below the donor's own ($66.9\%$
+and $57.8\%$), and ridge, through its shrinkage, loses the most, yet plans best of the three. The
+pose is low-dimensional enough to survive even a random half-projection. The maps therefore move
+the pose rather than destroy it, and how much of it survives the map does not predict planning:
+the random projection keeps most of it and plans $0/20$.
 
 \paragraph{Who reads matters more than what is read.} Taken together, the pose is present in
 the mapped tokens of every map, a readout trained on native tokens cannot find it, and the frozen
 world model can use it only when the map puts it close to where \dinotwo{} puts it: ridge keeps
-$19/50$ and $9/50$ \pusht{} episodes, rotation $2/50$ and $0/50$, the random rotation none. The two read the same precise state; they differ in who reads it. The static
-head compares a mapped frame with what native frames look like, so it is hit by every error of
-the map, including the part shared by all frames. The planner compares a mapped start with a
-mapped goal through a predictor (\cref{eq:cost}), so a shared error cancels and only errors in
-the distances between states count. This is the structure of \cref{tab:taxonomy}: the static
-precise cell is the strictest test, planning is more tolerant, and segmentation on natural
-images measures something else again.
+$19/50$ and $9/50$ \pusht{} episodes, rotation $2/50$ and $0/50$, the random projection none.
+Preserving relative distances is not enough either: a random semi-orthogonal projection roughly
+keeps them up to scale and plans $0/20$. The mapped start goes through the frozen, nonlinear
+predictor before it is compared with the mapped goal (\cref{eq:cost}), so an error shared by all
+frames does not simply cancel; the predictor needs its inputs near the region it was trained on.
+The static native readout and the planner read the same precise state and both fail when the
+map puts it in the wrong place; the planner is more tolerant, perhaps because the goal side of
+the cost is mapped too, which is untested until the mapped-target ratio runs
+(\cref{sec:protocol:controls}, item g). Segmentation on natural images measures something else
+again.
 
 \subsection{E2: planning from glimpses (RQ4)}
 \label{sec:results:e2}
@@ -287,7 +320,9 @@ images measures something else again.
   \input{figures/e2_curves}
   \caption{\textbf{Planning from a glimpse canvas}, open-loop CEM with one ridge map per (order,
     $t$), $50$ episodes per point, $95\%$ Clopper--Pearson intervals. At $t=1$, C2F and EG-C2F
-    are the same canvas (the E1 \canvit{} point). Top: success against the number of glimpses.
+    are the same canvas (the E1 \canvit{} point). The \pusht{} C2F points at $t=2$, $4$ and $8$
+    include $20$ pilot episodes (seeds $99$ to $102$) that chose the per-$t$ design
+    (\cref{sec:protocol:deviations}). Top: success against the number of glimpses.
     Bottom: against the mean fraction of pixels seen; the shaded region is where H4 applies
     (under half the pixels). Dashed: native; dotted: $90\%$ of native, the H4 threshold.}
   \label{fig:glimpse-curves}
@@ -303,9 +338,10 @@ alone do not predict success: C2F at $t=2$ sees $0.49$ of the pixels and plans $
 \pusht{}, random at $t=8$ sees $0.61$ and plans $19/50$. What matters is that the canvas holds a
 view of the whole scene.
 
-\paragraph{Orders.} EG-C2F is the only order whose success rises with $t$ on both tasks: on
-\pusht{} from $28/50$ to $33/50$ at $t=8$ ($0.66$ [0.51, 0.79], retention $0.77$ [0.60, 0.93]),
-on \wall{} from $19/50$ to $22/50$. C2F stays flat on \pusht{} ($28$, $24$, $25$, $29$ of $50$) and
+\paragraph{Orders.} EG-C2F ends higher than it starts on both tasks: on \pusht{} from $28/50$
+to $33/50$ at $t=8$ ($0.66$ [0.51, 0.79], retention $0.77$ [0.60, 0.93]), on \wall{} from $19/50$
+to $22/50$ with a dip at $t=2$ ($18/50$). The random order rises at every step on both tasks, from
+a much lower start. C2F stays flat on \pusht{} ($28$, $24$, $25$, $29$ of $50$) and
 falls slightly on \wall{} ($19$ to $15$). Each step is within the intervals, so the trends are
 suggestive, not established. The best canvas result, EG-C2F at $t=8$ on \pusht{}, is above
 \dinothree{} with ridge ($19/50$) on the same episodes, with a map of the same type.
