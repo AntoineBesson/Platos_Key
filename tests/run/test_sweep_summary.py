@@ -188,3 +188,93 @@ def test_geometry_vs_function_spearman():
     ]
     out = geometry_vs_function(rows)
     assert out[0]["score"] == "cka" and out[0]["spearman"] == pytest.approx(1.0)
+
+
+def test_prep_caches_only_the_layers_each_donor_uses(tmp_path):
+    """Disk quota: a donor is cached at its own jobs' layers, not at every layer of the sweep."""
+    from pkw.run.sweep import prep_argv, preps_for
+
+    jobs = [
+        {"task": "pusht", "donor": "dinov3", "layer": 6, "map": "ridge"},
+        {"task": "pusht", "donor": "dinov3", "layer": -1, "map": "procrustes"},
+        {"task": "pusht", "donor": "canvit", "layer": -1, "map": "ridge"},
+    ]
+    (p,) = preps_for(jobs, cache_root=tmp_path)
+    for split in ("fit", "val"):
+        assert sorted(p["missing"][split]["dinov3"]) == [-1, 6]
+        assert p["missing"][split]["canvit"] == [-1]
+    argv = prep_argv(p)
+    pairs = argv[argv.index("--pairs") + 1 :]
+    assert sorted(pairs) == ["canvit:-1:ridge", "dinov3:-1:procrustes", "dinov3:6:ridge"]
+
+
+def test_prep_fits_canvas_donors_one_at_a_time_and_drops_their_caches(tmp_path, monkeypatch):
+    """Disk quota: a t-glimpse canvas cache is deleted once its map is fitted, before the next."""
+    import pkw.run.maps as maps
+    import pkw.run.prep as prep
+
+    monkeypatch.setattr(maps, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(maps, "RESULTS", tmp_path / "results")
+    cf, mp = maps.cache_file, maps.map_path
+    monkeypatch.setattr(maps, "cache_file", lambda d, L, e, s, root=None: cf(d, L, e, s, tmp_path))
+    monkeypatch.setattr(maps, "map_path", lambda e, d, L, m, root=None: mp(e, d, L, m, tmp_path))
+    calls = []
+
+    def fake(a, triples):
+        on_disk = sorted(p.parent.parent.parent.name for p in tmp_path.rglob("*.safetensors"))
+        calls.append(([t[0] for t in triples], on_disk))
+        for d, L, m in triples:
+            for s in ("fit", "val"):
+                f = maps.cache_file(d, L, a.task, s)
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(b"x")
+            p = maps.map_path(a.task, d, L, m)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"m")
+
+    monkeypatch.setattr(prep, "_cache_and_fit", fake)
+    pairs = ["canvit:-1:ridge", "canvit_c2f_t2:-1:ridge", "canvit_c2f_t4:-1:ridge"]
+    argv = ["--task", "pusht", "--donors", "x", "--maps", "ridge", "--pairs", *pairs]
+    prep.main([*argv, "--ckpt-base", "c", "--data-dir", "d"])
+    assert [c[0] for c in calls] == [["canvit"], ["canvit_c2f_t2"], ["canvit_c2f_t4"]]
+    assert set(calls[2][1]) == {"canvit_vitb16"}  # t2's cache was gone before t4 was cached
+    left = sorted(p.parent.parent.parent.name for p in tmp_path.rglob("*.safetensors"))
+    assert left == ["canvit_vitb16", "canvit_vitb16"]  # S1's CanViT cache is kept (fit, val)
+    calls.clear()
+    prep.main([*argv, "--ckpt-base", "c", "--data-dir", "d"])
+    assert [c[0] for c in calls] == [["canvit"]]  # canvas maps exist: nothing recached
+
+
+def test_e2_summary_separates_t1_map_and_per_t_runs_from_config(tmp_path):
+    """Regression (7 Dec): metrics.json lacked map_fit, so pilot t1-map runs were pooled with
+    per-t runs at the same glimpse count. config.yaml has it."""
+    import json
+
+    import yaml
+
+    from pkw.run.summary import summarize_plan
+
+    fields = ("task", "donor", "layer", "map", "map_fit", "order", "n_glimpses", "mode", "planner")
+    for i, (mf, succ) in enumerate([(None, 0), ("per_t", 4)]):
+        d = tmp_path / "e2_glimpse" / f"run{i}"
+        d.mkdir(parents=True)
+        job = {
+            "task": "pusht",
+            "donor": "canvit",
+            "layer": -1,
+            "map": "ridge",
+            "order": "c2f",
+            "n_glimpses": 4,
+            "mode": "fresh",
+            "planner": "cem",
+            "seed": 99,
+            "key": f"k{i}",
+        }
+        if mf:
+            job["map_fit"] = mf
+        (d / "config.yaml").write_text(yaml.safe_dump(job))
+        met = {k: v for k, v in job.items() if k != "map_fit"}
+        (d / "metrics.json").write_text(json.dumps({**met, "n_successes": succ, "n_episodes": 5}))
+    rows = summarize_plan("e2_glimpse", tmp_path, e0_root=tmp_path / "e0", group_fields=fields)
+    by = {r["map_fit"]: r["n_successes"] for r in rows}
+    assert by == {None: 0, "per_t": 4}

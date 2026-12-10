@@ -140,6 +140,22 @@ class DinoWMVideoFrames:
 # -- caching --------------------------------------------------------------------------------
 
 
+def make_encoder(name: str, device, dtype):
+    """S1 encoders by short name; ``canvit_{order}_t{n}`` is the CanViT canvas after n
+    glimpses (E2 per-glimpse-count maps), cached under its own name, never CanViT's."""
+    from pkw.encoders import build_encoder
+    from pkw.run.common import parse_canvas_donor
+
+    parsed = parse_canvas_donor(name)
+    if parsed is None:
+        return build_encoder(name, device=device, dtype=dtype)
+    from pkw.active import build_canvas_encoder
+
+    enc = build_canvas_encoder(parsed[0], parsed[1], seed=0, device=device, dtype=dtype)
+    enc.model_id = name  # the canvas shares CanViT's id; keep its cache apart
+    return enc
+
+
 def resolve_layers(spec: Sequence[str], depth: int) -> list[int]:
     """'final' -> [-1]; 'mid' -> [-1] + every second block from the middle; else ints."""
     if list(spec) == ["final"]:
@@ -270,7 +286,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
-    from pkw.encoders import build_encoder, recipient_grid
+    from pkw.encoders import recipient_grid
 
     torch.manual_seed(a.seed)
     if a.source == "dinowm":
@@ -298,7 +314,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     metrics: dict = {"git_sha": sha, "seed": a.seed, "n_frames": len(frame_ids), "encoders": {}}
     for name in a.encoders:
-        enc = build_encoder(name, device=a.device, dtype=DTYPES[a.dtype])
+        enc = make_encoder(name, a.device, DTYPES[a.dtype])
         layers = resolve_layers(a.layers, getattr(enc, "depth", 0))
         t0 = time.time()
         paths = cache_split(
@@ -309,7 +325,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         metrics["encoders"][enc.model_id] = {
             "layers": layers,
             "seconds": round(time.time() - t0, 1),
-            "grid_resized": bool(enc.matcher.resized),
+            "grid_resized": bool(getattr(getattr(enc, "matcher", None), "resized", False)),
             "files": {str(L): {"path": str(pth), "bytes": pth.stat().st_size}
                       for L, pth in paths.items()},
         }

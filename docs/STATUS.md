@@ -90,14 +90,25 @@ One block per session. Each session updates its own block at the end of every ru
   - H1 not met by rotation. Ridge is partial: dinov3 ridge retention 0.90 on Wall (0.54 vs 0.60, 50 episodes) and 0.44 on PushT (0.38 vs 0.86, 50 episodes). PointMaze is uninformative (shuffled floor 0.90 with dinov3, 20 episodes).
   - RQ2: retrieval top-1 and val residual track planning success (|Spearman| 0.75 to 1.00, 8 configs per task); CKA and mKNN do not.
   - H3: the swapped / native MSE ratio falls with horizon on PushT and Wall, so swap error does not compound; the loss sits at the encoder interface.
-- GPU hours so far: smoke 0.8, week-3 44.9, e1_probe 0.05 (job 1131718 crashed: per-pixel one-hot in `patch_labels`, 317 GB; fixed with chunked bincount, rerun needs a go).
+- GPU hours so far: smoke 0.8, week-3 44.9, e1_probe 0.05 (job 1131718, crashed on a 317 GB one-hot, fixed) + 0.49 (job 1132145). Total 46.2.
+- e1_probe (2,000 ADE20K val images): DINOv3 rotation keeps 0.95 [0.93, 0.97] of native mIoU and ridge 0.77; SigLIP 2 rotation 0.56, ridge 0.37; floors 0.01 to 0.02. Rotation wins on segmentation while ridge wins on planning, consistent with (not proof of) geometry transferring through a rotation while planning needs more. For S6: maps are refit on ADE20K, so the comparison is per map type, not per fitted map.
 - Blocked: nothing in code. Cluster runs wait for Antoine's go.
 - Next:
   1. Done: week-3 phases.
-  2. `e1_probe` (segmentation stitching on ADE20K, `scripts/cluster/e1_probe.sh`, about 1 GPU hour plus a 0.9 GB download): after the week-3 block, with Antoine's go.
+  2. Done: `e1_probe` (job 1132145).
   3. Note for S6 (report): Antoine wants the report to state the difference between function (world model, planning: dynamics, compounding error, action ranking) and geometry (retrieval, mKNN, CKA, segmentation); see DECISIONS 2026-12-01. Put e1_probe retention next to e1_plan retention for the same maps.
   4. E2 closed-loop variant (canvas kept across MPC rounds): S4's incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals and the 300 CEM copies in batches of different sizes. Needs a hook in the MPC loop that feeds only each env's newest observation; goals use a fresh encoder.
-  5. After S4 merges: `e2_glimpse` pilot.
+  5. S4 merged (PR #5). Before any E2 job, in the same approved block: the S4 real-weight check `PKW_WEIGHTS=1 uv run --no-sync pytest -q -s tests/active/test_weights_active.py` (about 5 GPU min, downloads CanViT-B and the ADE20K canvas probe; confirms the probe repo name eg_c2f loads, else pass `probe_repo=` to `build_canvas_encoder`). Then the `e2_glimpse` pilot.
+- Block of 2 to 7 Dec 2026 done (Antoine's typed go for each part; rows in docs/EXPERIMENTS.md): more_donors 19.5 GPU h, e1_state_probe 0.23, E2 pilots 6.3 + 6.0, rollouts all_maps 8.2, map_ablation 40.4, mpc_best 8.9, E2 orders 50.2. On 7 Dec: e1_state_probe `--mapped-own` 0.7 and rollouts at layers 6, 8, 10 for 2.3. All jobs completed. S5 total about 190 GPU h.
+- Reading:
+  - H1 is met only by a nonlinear map on PushT: dinov3 mlp 0.80 [0.68, 0.90] vs native 0.86 (50 episodes). Ridge gets 0.38 and rotation 0.04. With MPC, dinov3 ridge reaches 0.52 on PushT (native 0.88) and 0.96 on Wall (equal to native).
+  - The pose probe shows that the maps keep PushT's pose information: a readout retrained on the mapped tokens gets 55% to 64% for dinov3 (native 60.5%), including the random rotation, which plans at 0%. Planning fails because the features land in the wrong place for the frozen world model, not because the information is lost.
+  - Middle layers help SigLIP 2 ridge rollouts (step-1 MSE ratio 3.9 at layer 6 vs 7.3 at the final layer) but barely change dinov3. There is no middle-layer planning run.
+  - E2: per-(order, t) maps are required (a t = 1 map gives 0/20 at t >= 4). eg_c2f is best at every t > 1 (PushT 33/50 at t = 8, native 43/50). random catches up with t.
+- Result files for S6: /mnt/project-files/reports/s5-results/ (README.md). Full summaries are on Antoine's PC in C:\tmp\pkw_results_20261207.
+- Cluster: idle. Home is at 83.5 GB of about 100 (the Wall and PointMaze final-layer caches and the middle-layer caches were deleted with Antoine's go and can be rebuilt by prep).
+- Not run (each needs a go): middle-layer planning for siglip2 ridge (3 to 5 GPU h plus a 0.5 h re-cache); a second rollout seed (2 to 4 GPU h); E2 closed loop (not coded, about 69 GPU h); E3; the review controls in paper section 4.7; the seeds 103 to 108 split.
+- Blocked: nothing.
 
 ## S6 Report
 

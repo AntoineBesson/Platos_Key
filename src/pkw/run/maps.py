@@ -95,7 +95,11 @@ def load_split_pairs(
 
 @torch.no_grad()
 def _apply(m, X: Tensor, chunk: int = 65_536) -> Tensor:
-    return torch.cat([m(X[i : i + chunk].float()).float() for i in range(0, X.shape[0], chunk)])
+    """Map output on the CPU: trained maps (learned_linear, mlp) fit and stay on the GPU, while
+    the val features they are scored against are CPU tensors."""
+    return torch.cat(
+        [m(X[i : i + chunk].float()).float().cpu() for i in range(0, X.shape[0], chunk)]
+    )
 
 
 @torch.no_grad()
