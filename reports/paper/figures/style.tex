@@ -1,0 +1,30 @@
+% Shared pgfplots style for the result figures. Data files: figures/data/*.dat,
+% written by scripts/make_figure_data.py from data/s5/.
+% Okabe-Ito colours, readable in grey and by colour-blind readers.
+\definecolor{cDinoThree}{HTML}{0072B2}
+\definecolor{cSiglip}{HTML}{E69F00}
+\definecolor{cVjepa}{HTML}{009E73}
+\definecolor{cCanvit}{HTML}{CC79A7}
+\definecolor{cNative}{HTML}{000000}
+\definecolor{cFloor}{HTML}{999999}
+\definecolor{cPushT}{HTML}{D55E00}
+\definecolor{cWall}{HTML}{56B4E9}
+\pgfplotsset{
+  pkw/.style={
+    font=\scriptsize,
+    tick label style={font=\scriptsize},
+    label style={font=\scriptsize},
+    title style={font=\footnotesize, yshift=-1mm},
+    legend style={font=\scriptsize, draw=none, fill=none},
+    axis line style={black!60},
+    tick style={black!60},
+    major grid style={black!12},
+    ymajorgrids,
+  },
+  mapticks/.style={
+    xtick={0,1,2,3,4,5,6},
+    xticklabels={rotation,PCA-$k$,ridge,linear,MLP,shuffled,random},
+    x tick label style={rotate=35, anchor=north east, inner sep=1pt},
+    xmin=-0.6, xmax=6.6,
+  },
+}

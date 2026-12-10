@@ -1,0 +1,56 @@
+% Figure 1: native, E1 and E2 paths into one frozen DINO-WM. Pure TikZ, no external data.
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=2mm]},
+  box/.style={draw, rounded corners=2pt, minimum height=8mm, align=center, inner sep=3pt},
+  frame/.style={box, fill=gray!10, minimum width=9mm},
+  encn/.style={box, fill=blue!10, minimum width=20mm},
+  encd/.style={box, fill=orange!15, minimum width=20mm},
+  mapb/.style={box, fill=green!15, minimum width=14mm},
+  frozen/.style={box, fill=blue!5, minimum width=14mm},
+  lab/.style={font=\scriptsize\itshape, text=black!70},
+]
+  % Rows
+  \node[frame] (f0) at (0, 1.6) {frame};
+  \node[encn, right=3mm of f0] (dino) {\dinotwo{} ViT-S/14\\(recipient)};
+
+  \node[frame] (f1) at (0, 0) {frame};
+  \node[encd, right=3mm of f1] (donor) {donor encoder\\\dinothree{}, \siglip{},\\\vjepa{} or \canvit{}};
+  \node[mapb, right=3mm of donor] (map1) {map $\mapf$};
+
+  \node[frame] (f2) at (0, -1.8) {frame};
+  \node[encd, right=3mm of f2, minimum width=20mm] (canv) {\canvit{} canvas\\after $t$ glimpses};
+  \node[mapb, right=3mm of canv] (map2) {map $\mapf_t$};
+
+  % Shared token grid
+  \node[box, fill=yellow!15, minimum width=14mm, minimum height=22mm, right=5mm of map1]
+    (grid) {$14{\times}14$\\${\times}\,384$\\tokens in\\\dinotwo{}\\space};
+
+  % Frozen world model
+  \node[frozen, right=4mm of grid, minimum height=12mm] (pred)
+    {\dinowm{}\\predictor\\(+ proprio,\\action)};
+  \node[frozen, right=3mm of pred, minimum height=12mm] (plan) {CEM or\\MPC\\planner};
+  \node[box, fill=gray!10, right=9mm of plan] (env) {env};
+
+  \begin{scope}[on background layer]
+    \node[draw=blue!50, dashed, rounded corners=4pt, fit=(pred)(plan), inner sep=4pt,
+      label={[lab]above:frozen}] (wm) {};
+  \end{scope}
+
+  \draw[->] (f0) -- (dino);
+  \draw[->] (dino.east) -- ++(2mm,0) |- ([yshift=6mm]grid.west);
+  \draw[->] (f1) -- (donor);
+  \draw[->] (donor) -- (map1);
+  \draw[->] (map1) -- (grid);
+  \draw[->] (f2) -- (canv);
+  \draw[->] (canv) -- (map2);
+  \draw[->] (map2.east) -- ++(2mm,0) |- ([yshift=-6mm]grid.west);
+  \draw[->] (grid) -- (pred);
+  \draw[->] (pred) -- (plan);
+  \draw[->] (plan) -- node[above, lab] {actions} (env);
+  \draw[->] (env.south) -- (env.south |- 0,-2.7) -- node[below, lab] {next observation (every encoded frame, including the goal, takes the same path)} (f2.south |- 0,-2.7) -- (f2.south);
+
+  \node[lab, left=1mm of f0] {native};
+  \node[lab, left=1mm of f1] {E1};
+  \node[lab, left=1mm of f2] {E2};
+\end{tikzpicture}

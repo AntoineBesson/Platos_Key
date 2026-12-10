@@ -1,0 +1,66 @@
+% Plato's Key for world models: arXiv note (S6).
+% Build: make (needs pdflatex, bibtex, latexmk). See README.md.
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{booktabs,multirow,array,tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,backgrounds}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\input{figures/style}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!40!black,urlcolor=blue!60!black]{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+\usepackage{enumitem}
+\usepackage[section]{placeins}
+\usepackage{xurl}
+
+\input{macros}
+
+\title{Plato's Key for World Models:\\
+Swapping the Eyes of a Frozen World Model\\with a Closed-Form Map}
+\author{Antoine Besson}
+\date{Draft, \today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Vision encoders trained in different ways are said to converge on representations that are
+the same up to a rotation. We test whether this makes them interchangeable for a latent world
+model. We replace the \dinotwo{} encoder of a frozen \dinowm{} with \dinothree{}, \siglip{},
+\vjepa{} or the glimpse canvas of \canvit{}, map the donor's patch tokens into \dinotwo{} space
+with maps fitted on task frames, from a closed-form rotation to a small MLP, and plan.
+Rotation plus scale fails on \pusht{} for every donor (at most $4/50$ successes against $43/50$
+native); ridge keeps $19/50$ and an MLP $40/50$ with \dinothree{}. On \pusht{} and \wall{},
+rollout errors relative to native shrink rather than grow over the horizon, and agreement in ranking candidate actions predicts planning success
+(Spearman $0.94$ over $18$ configurations, exploratory), about as well as the map's residual on
+task frames. A segmentation probe on natural images ranks the same map types in the opposite order, and a native pose readout fails on every map although a retrained one finds the pose. A \canvit{} canvas
+plans $28/50$ \pusht{} episodes from one low-resolution view and $33/50$ after eight
+entropy-guided glimpses. Interchangeability for planning needs a map that puts precise state
+where the frozen predictor expects it, which a rotation does not.
+\end{abstract}
+
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_method}
+\input{sections/04_experiments}
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\input{sections/A_appendix}
+
+\end{document}

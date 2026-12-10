@@ -1,0 +1,126 @@
+{
+ "source": "results/e1_state_probe/pusht_s0_20261202-092550/metrics.json",
+ "n_fit": 3000,
+ "n_val": 600,
+ "n_test": 1000,
+ "note": "map_meta block (per-map fit details and geometry) omitted; full file on Antoine's PC at C:\\tmp\\pkw_results_20261207",
+ "rows": [
+  {
+   "config": "native",
+   "pos_err_median": 16.357709884643555,
+   "angle_err_median_deg": 6.205967903137207,
+   "in_tolerance": 0.6050000190734863,
+   "n_test": 1000,
+   "probe": {
+    "lam": 0.001,
+    "val_mse_by_lam": {
+     "0.0001": 0.040413834154605865,
+     "0.001": 0.04024461656808853,
+     "0.01": 0.040683895349502563,
+     "0.1": 0.05228586494922638,
+     "1.0": 0.10732244700193405
+    }
+   }
+  },
+  {
+   "config": "dinov3/procrustes",
+   "pos_err_median": 85.04714965820312,
+   "angle_err_median_deg": 22.77936553955078,
+   "in_tolerance": 0.004000000189989805,
+   "n_test": 1000,
+   "retention": 0.0066115702502429485,
+   "retention_lo": 0.0016051364364102483,
+   "retention_hi": 0.013491297140717506
+  },
+  {
+   "config": "dinov3/ridge",
+   "pos_err_median": 57.38536071777344,
+   "angle_err_median_deg": 14.336400032043457,
+   "in_tolerance": 0.0020000000949949026,
+   "n_test": 1000,
+   "retention": 0.0033057851251214743,
+   "retention_lo": 0.0,
+   "retention_hi": 0.008403714746236801
+  },
+  {
+   "config": "dinov3/random_orthogonal",
+   "pos_err_median": 186.80233764648438,
+   "angle_err_median_deg": 98.03201293945312,
+   "in_tolerance": 0.0,
+   "n_test": 1000,
+   "retention": 0.0,
+   "retention_lo": 0.0,
+   "retention_hi": 0.0
+  },
+  {
+   "config": "siglip2/procrustes",
+   "pos_err_median": 116.80335998535156,
+   "angle_err_median_deg": 71.2764663696289,
+   "in_tolerance": 0.0,
+   "n_test": 1000,
+   "retention": 0.0,
+   "retention_lo": 0.0,
+   "retention_hi": 0.0
+  },
+  {
+   "config": "siglip2/ridge",
+   "pos_err_median": 76.43714904785156,
+   "angle_err_median_deg": 37.98796844482422,
+   "in_tolerance": 0.0020000000949949026,
+   "n_test": 1000,
+   "retention": 0.0033057851251214743,
+   "retention_lo": 0.0,
+   "retention_hi": 0.008431702852249146
+  },
+  {
+   "config": "siglip2/random_orthogonal",
+   "pos_err_median": 180.6789093017578,
+   "angle_err_median_deg": 133.882080078125,
+   "in_tolerance": 0.0,
+   "n_test": 1000,
+   "retention": 0.0,
+   "retention_lo": 0.0,
+   "retention_hi": 0.0
+  },
+  {
+   "config": "dinov3/own_probe",
+   "pos_err_median": 14.351530075073242,
+   "angle_err_median_deg": 5.367449760437012,
+   "in_tolerance": 0.6690000295639038,
+   "n_test": 1000,
+   "retention": 1.1057851314544678,
+   "retention_lo": 1.0511939525604248,
+   "retention_hi": 1.1652462482452393,
+   "probe": {
+    "lam": 0.0001,
+    "val_mse_by_lam": {
+     "0.0001": 0.027645090594887733,
+     "0.001": 0.02768891304731369,
+     "0.01": 0.028528502210974693,
+     "0.1": 0.03713097423315048,
+     "1.0": 0.08163993060588837
+    }
+   }
+  },
+  {
+   "config": "siglip2/own_probe",
+   "pos_err_median": 17.909177780151367,
+   "angle_err_median_deg": 6.333333969116211,
+   "in_tolerance": 0.578000009059906,
+   "n_test": 1000,
+   "retention": 0.9553718566894531,
+   "retention_lo": 0.9059906601905823,
+   "retention_hi": 1.0067362785339355,
+   "probe": {
+    "lam": 0.0001,
+    "val_mse_by_lam": {
+     "0.0001": 0.04350064694881439,
+     "0.001": 0.04354020953178406,
+     "0.01": 0.04396342486143112,
+     "0.1": 0.048598453402519226,
+     "1.0": 0.08699844032526016
+    }
+   }
+  }
+ ]
+}

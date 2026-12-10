@@ -1,0 +1,254 @@
+{
+ "source": "results/e1_probe/ade20k_s0_20261202-082840/metrics.json",
+ "grid": 32,
+ "n_fit": 1000,
+ "n_val": 300,
+ "n_test": 2000,
+ "seed": 0,
+ "native_probe": {
+  "weight_decay": 0.1
+ },
+ "note": "mIoU over classes present in the test images; retention interval is a paired bootstrap over test images",
+ "rows": [
+  {
+   "config": "native",
+   "donor": "dinov2",
+   "map": "native",
+   "miou": 0.3375850807018467,
+   "pixel_acc": 0.7528438568115234,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.7432226750125405,
+    0.7586524017556517
+   ]
+  },
+  {
+   "config": "dinov3/own_probe",
+   "donor": "dinov3",
+   "map": "own_probe",
+   "miou": 0.39780100231006305,
+   "pixel_acc": 0.7838900089263916,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.7745930259959312,
+    0.7897134820932774
+   ],
+   "retention": 1.1783725793895459,
+   "retention_lo": 1.1538013476083748,
+   "retention_hi": 1.2063915093982351,
+   "probe_info": {
+    "weight_decay": 0.1,
+    "val_miou_by_wd": {
+     "0.0001": 0.33921039021726423,
+     "0.01": 0.3392969814884495,
+     "0.1": 0.3399732315213949
+    }
+   }
+  },
+  {
+   "config": "dinov3/procrustes",
+   "donor": "dinov3",
+   "map": "procrustes",
+   "miou": 0.31977974338294335,
+   "pixel_acc": 0.7486728429794312,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.7391384141714433,
+    0.754550072570393
+   ],
+   "retention": 0.9472567410802467,
+   "retention_lo": 0.9261194847383393,
+   "retention_hi": 0.965794140494716,
+   "geo_val_residual": 0.7923174568680853,
+   "geo_retrieval_top1": 1.0,
+   "geo_mknn": 0.6443333333333333,
+   "geo_cka": 0.9242451477648458,
+   "map_info": {}
+  },
+  {
+   "config": "dinov3/ridge",
+   "donor": "dinov3",
+   "map": "ridge",
+   "miou": 0.25941321075080964,
+   "pixel_acc": 0.7563268542289734,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.7469534700684882,
+    0.7629837590607531
+   ],
+   "retention": 0.7684380192734939,
+   "retention_lo": 0.7485691388277784,
+   "retention_hi": 0.7925304245366781,
+   "geo_val_residual": 0.6457323853096034,
+   "geo_retrieval_top1": 1.0,
+   "geo_mknn": 0.6443333333333333,
+   "geo_cka": 0.9242451477648458,
+   "map_info": {
+    "val_residual_by_alpha": {
+     "1e-06": 0.6464545704986283,
+     "1e-05": 0.6464457986179135,
+     "0.0001": 0.6463607956410761,
+     "0.001": 0.6457323854053098,
+     "0.01": 0.6471934210240722,
+     "0.1": 0.6897882041507997,
+     "1.0": 0.8138338649930095
+    },
+    "alpha": 0.001
+   }
+  },
+  {
+   "config": "dinov3/random_orthogonal",
+   "donor": "dinov3",
+   "map": "random_orthogonal",
+   "miou": 0.0020060529394477686,
+   "pixel_acc": 0.016711406409740448,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.015490294223724232,
+    0.01794962407296838
+   ],
+   "retention": 0.005942362545397863,
+   "retention_lo": 0.005420405849474697,
+   "retention_hi": 0.0066194400802980944,
+   "geo_val_residual": 1.4146497356019103,
+   "geo_retrieval_top1": 0.0,
+   "geo_mknn": 0.6443333333333333,
+   "geo_cka": 0.9242451477648458,
+   "map_info": {}
+  },
+  {
+   "config": "dinov3/shuffled_procrustes",
+   "donor": "dinov3",
+   "map": "shuffled_procrustes",
+   "miou": 0.006688007646355037,
+   "pixel_acc": 0.08982977271080017,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.08318342468267174,
+    0.09396136688139442
+   ],
+   "retention": 0.019811324696134454,
+   "retention_lo": 0.018626753864072195,
+   "retention_hi": 0.021597332479653703,
+   "geo_val_residual": 1.25017313192578,
+   "geo_retrieval_top1": 0.02,
+   "geo_mknn": 0.6443333333333333,
+   "geo_cka": 0.9242451477648458,
+   "map_info": {}
+  },
+  {
+   "config": "siglip2/own_probe",
+   "donor": "siglip2",
+   "map": "own_probe",
+   "miou": 0.23920002850625746,
+   "pixel_acc": 0.6633458137512207,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.6523609042517767,
+    0.6685374941411504
+   ],
+   "retention": 0.7085622030717573,
+   "retention_lo": 0.6875318001744068,
+   "retention_hi": 0.7333952209227921,
+   "probe_info": {
+    "weight_decay": 0.1,
+    "val_miou_by_wd": {
+     "0.0001": 0.19990987050167547,
+     "0.01": 0.19997223494844366,
+     "0.1": 0.2005352330446959
+    }
+   }
+  },
+  {
+   "config": "siglip2/procrustes",
+   "donor": "siglip2",
+   "map": "procrustes",
+   "miou": 0.18863950719874154,
+   "pixel_acc": 0.5524103045463562,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.5424959687020623,
+    0.5562225890971381
+   ],
+   "retention": 0.5587910070153453,
+   "retention_lo": 0.5412635820394287,
+   "retention_hi": 0.5766362427194773,
+   "geo_val_residual": 1.051411254852953,
+   "geo_retrieval_top1": 0.9733333333333334,
+   "geo_mknn": 0.55,
+   "geo_cka": 0.8773766897208893,
+   "map_info": {}
+  },
+  {
+   "config": "siglip2/ridge",
+   "donor": "siglip2",
+   "map": "ridge",
+   "miou": 0.12594999330801174,
+   "pixel_acc": 0.6189442873001099,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.6087637154009489,
+    0.6250868502611269
+   ],
+   "retention": 0.37309111245721815,
+   "retention_lo": 0.36094557362649277,
+   "retention_hi": 0.38851369034996525,
+   "geo_val_residual": 0.7946188447403412,
+   "geo_retrieval_top1": 0.94,
+   "geo_mknn": 0.55,
+   "geo_cka": 0.8773766897208893,
+   "map_info": {
+    "val_residual_by_alpha": {
+     "1e-06": 0.7949598633733426,
+     "1e-05": 0.7949596494520152,
+     "0.0001": 0.7949576568951793,
+     "0.001": 0.7949380356111881,
+     "0.01": 0.7947689867848173,
+     "0.1": 0.7946188447717754,
+     "1.0": 0.8081224616500103
+    },
+    "alpha": 0.1
+   }
+  },
+  {
+   "config": "siglip2/random_orthogonal",
+   "donor": "siglip2",
+   "map": "random_orthogonal",
+   "miou": 0.0030026996226638313,
+   "pixel_acc": 0.025838075205683708,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.024199836356828937,
+    0.027152404720529277
+   ],
+   "retention": 0.008894645511055031,
+   "retention_lo": 0.008200700625899476,
+   "retention_hi": 0.009802860199055689,
+   "geo_val_residual": 1.4119834518597871,
+   "geo_retrieval_top1": 0.006666666666666667,
+   "geo_mknn": 0.55,
+   "geo_cka": 0.8773766897208893,
+   "map_info": {}
+  },
+  {
+   "config": "siglip2/shuffled_procrustes",
+   "donor": "siglip2",
+   "map": "shuffled_procrustes",
+   "miou": 0.006047440724854984,
+   "pixel_acc": 0.06547348201274872,
+   "n_images": 2000,
+   "pixel_acc_img_mean_ci": [
+    0.059270652308669694,
+    0.0665049177280809
+   ],
+   "retention": 0.017913826974468847,
+   "retention_lo": 0.017038125936451185,
+   "retention_hi": 0.01915628086988679,
+   "geo_val_residual": 1.3446546683908618,
+   "geo_retrieval_top1": 0.0033333333333333335,
+   "geo_mknn": 0.55,
+   "geo_cka": 0.8773766897208893,
+   "map_info": {}
+  }
+ ]
+}

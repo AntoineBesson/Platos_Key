@@ -1,0 +1,20 @@
+% Same map types on three readouts. Data: figures/data/geomfunc.dat.
+\begin{tikzpicture}
+  \begin{axis}[
+    pkw, width=0.92\linewidth, height=4.4cm,
+    ybar=0pt, bar width=0.22, ymin=0, ymax=1.02,
+    xtick={0,1,2,3,4,5},
+    xticklabels={\dinothree{} rotation, \dinothree{} ridge, \dinothree{} random,
+      \siglip{} rotation, \siglip{} ridge, \siglip{} random},
+    x tick label style={rotate=20, anchor=north east, inner sep=1pt},
+    xmin=-0.5, xmax=5.5,
+    ylabel={retention (mapped / native)},
+    legend style={at={(0.5,1.03)}, anchor=south, legend columns=1},
+  ]
+    \addplot[fill=cWall, draw=none, bar shift=-0.23] table[x=x, y=seg] {figures/data/geomfunc.dat};
+    \addplot[fill=cSiglip, draw=none, bar shift=0, nodes near coords={\pgfmathprintnumber[fixed,precision=3]{\pgfplotspointmeta}}, every node near coord/.append style={font=\tiny, rotate=90, anchor=west, black!70}] table[x=x, y=pose] {figures/data/geomfunc.dat};
+    \addplot[fill=cPushT, draw=none, bar shift=0.23] table[x=x, y=plan] {figures/data/geomfunc.dat};
+    \legend{ADE20K segmentation mIoU (2{,}000 images), \pusht{} pose in tolerance (1{,}000 frames),
+      \pusht{} planning success (50 episodes; floors 20)}
+  \end{axis}
+\end{tikzpicture}

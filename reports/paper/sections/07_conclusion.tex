@@ -1,0 +1,13 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+Can a frozen latent world model plan with a different vision encoder, given a map fitted in
+domain? Not through a rotation: the closed-form rotation and scale that move hidden states
+between language models keep at most $4/50$ \pusht{} successes for any of four donors. A linear
+map keeps about half of native success with \dinothree{}, and a two-layer MLP keeps $40/50$
+against $43/50$ native. In these exploratory correlations, whether a map works is predicted by how well it preserves the ranking of
+nearby states and by its residual on task frames. A segmentation probe on natural images, with
+maps of the same types refitted there, ranks rotation above ridge, so semantic readouts on other
+data are a poor guide, although the same-domain test is still to run. Representations are interchangeable for a world
+model only up to a map that puts the precise state where the frozen predictor expects it, and the evidence for convergence
+should be read with that in mind.
