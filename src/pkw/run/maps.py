@@ -193,6 +193,11 @@ def get_map(
     if path.exists() and not refit:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         return load_any_map(ck["state"]), ck["meta"]
+    if map_name == "wm_linear":  # control (d): needs the world model, fitted by pkw.run.wm_map
+        raise FileNotFoundError(
+            f"{path} missing: train it with `python -m pkw.run.wm_map --task {env} "
+            f"--donor {donor} --layer {layer} --ckpt-base $CKPT --data-dir $DATASET_DIR`"
+        )
     if "@" in map_name:  # cross-domain map (control (i)): fitted by pkw.run.xdomain, never here
         raise FileNotFoundError(
             f"{path} missing: fit it with `python -m pkw.run.xdomain --donors {donor} "

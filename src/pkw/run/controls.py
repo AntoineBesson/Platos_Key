@@ -205,6 +205,10 @@ def load_any_map(state: dict):
     """``pkw.align.load_map`` plus the run-level maps defined here."""
     if state.get("name") == NoiseMap.name:
         return NoiseMap(**state["config"]).load_state_dict(state)
+    if state.get("name") == "wm_linear":
+        from pkw.run.wm_map import WMLinear
+
+        return WMLinear().load_state_dict(state)
     from pkw.align import load_map
 
     return load_map(state)
@@ -241,10 +245,11 @@ def with_references(triples) -> list[tuple[str, int, str]]:
     out: list[tuple[str, int, str]] = []
     for d, L, m in triples:
         p = parse_noise(m)
-        if p:
-            ref = (p["donor"], p["layer"], p["map"])
-            if ref not in out:
-                out.append(ref)
+        ref = (p["donor"], p["layer"], p["map"]) if p else None
+        if m == "wm_linear":  # trained through the world model from the ridge map
+            ref = (d, L, "ridge")
+        if ref and ref not in out:
+            out.append(ref)
         if (d, L, m) not in out:
             out.append((d, L, m))
     return out
@@ -261,7 +266,7 @@ def cache_pairs(env: str, triples, maps_root=None) -> list[tuple[str, int]]:
     kw = {"root": maps_root} if maps_root is not None else {}
     need: set[tuple[str, int]] = set()
     for d, L, m in triples:
-        if m == "identity" or "@" in m or map_path(env, d, L, m, **kw).exists():
+        if m in ("identity", "wm_linear") or "@" in m or map_path(env, d, L, m, **kw).exists():
             continue  # cross-domain maps (@ade20k) are fitted by pkw.run.xdomain
         p = parse_noise(m)
         if p:

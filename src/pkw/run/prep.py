@@ -107,6 +107,17 @@ def _cache_and_fit(a, triples) -> None:
     for donor, L, m in triples:
         if m == "identity":
             continue
+        if m == "wm_linear":  # trained through the world model (needs the checkpoint)
+            if not map_path(a.task, donor, L, m).exists():
+                from pkw.run.wm_map import fit_and_save
+
+                _, meta, path = fit_and_save(
+                    a.task, donor, L, a.ckpt_base, a.data_dir, device=a.device
+                )
+                log.info(
+                    "%s: val loss %.4g -> %.4g", path, meta["val_loss_init"], meta["val_loss_best"]
+                )
+            continue
         if "@" in m:  # cross-domain: fitted by pkw.run.xdomain before the sweep; check only
             if not map_path(a.task, donor, L, m).exists():
                 raise FileNotFoundError(f"{m} for {donor} on {a.task}: run pkw.run.xdomain first")

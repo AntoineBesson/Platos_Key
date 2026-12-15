@@ -91,3 +91,9 @@ phases:
       donor: [dinov3]
       map: [procrustes@ade20k, ridge@ade20k]
       seed: [99, 100, 101, 102]
+  - name: wm_trained_map         # control (d): a linear map trained through the frozen predictor
+    grid:                        # (pkw.run.wm_map, from the ridge map; prep trains it)
+      task: [pusht, wall]
+      donor: [dinov3, siglip2]
+      map: [wm_linear]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
