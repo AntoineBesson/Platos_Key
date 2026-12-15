@@ -44,7 +44,15 @@ MPC_MAX_ROUNDS = 5
 # Per-episode slowdown of a swapped encoder vs native. dinov3 measured in the E1 smoke
 # (1 Dec 2026, P100, PushT CEM: 276 s vs 196 s native); siglip2 and canvit (ViT-B) assumed equal;
 # vjepa2 (ViT-L, 2-frame clip) scaled up as a guess until measured.
-DONOR_FACTOR = {"dinov2": 1.0, "dinov3": 1.41, "siglip2": 1.41, "vjepa2": 1.8, "canvit": 1.45}
+DONOR_FACTOR = {
+    "dinov2": 1.0,
+    "dinov3": 1.41,
+    "siglip2": 1.41,
+    "vjepa2": 1.8,
+    "canvit": 1.45,
+    "dinov2_b": 1.3,  # ViT-B at 196 px, guess between dinov2 and dinov3
+    "dinov2_lr128": 1.0,
+}
 STARTUP_S = 180  # per array task: env sync, donor weights, first CUDA kernels
 PER_PLAN_JOB_S = 45  # per planning job: DINO-WM reloads its checkpoint and builds the envs
 ROLLOUT_S_PER_MAP = 420  # e1_rollout: 200 windows, 16 candidates, H = 10; smoke: 2 maps in 20.5 min
@@ -130,10 +138,14 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
             p["layers"].add(int(j.get("layer", -1)))
             p["maps"].add(j["map"])
             p["triples"].add((donor, int(j.get("layer", -1)), j["map"]))
+    from pkw.run.controls import with_references
+
     out = []
     for t, p in sorted(by_task.items()):
         if not p["donors"]:
             continue
+        p["triples"] = set(with_references(sorted(p["triples"])))
+        p["donors"] |= {d for d, _, _ in p["triples"]}
         p = {k: sorted(v) if isinstance(v, set) else v for k, v in p.items()}
         kw = {"root": cache_root} if cache_root else {}
         pairs = sorted({(d, L) for d, L, _ in p["triples"]})

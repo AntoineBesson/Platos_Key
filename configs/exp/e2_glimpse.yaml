@@ -28,3 +28,11 @@ phases:
       order: [c2f, eg_c2f, random]
       n_glimpses: [1, 2, 4, 8]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: floor                  # control (e): E2 floor, a frame-shuffled map fitted per t on
+    overrides: {map_fit: per_t}  # canvases (15 Dec 2026); 20 episodes as the E1 floors
+    grid:
+      task: [pusht, wall]
+      order: [c2f]
+      n_glimpses: [1, 8]
+      map: [shuffled_procrustes]
+      seed: [99, 100, 101, 102]

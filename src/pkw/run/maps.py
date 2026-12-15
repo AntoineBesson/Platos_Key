@@ -28,7 +28,6 @@ from pkw.align import (
     PCAProcrustes,
     ProcrustesScale,
     build_map,
-    load_map,
     select_ridge_alpha,
 )
 from pkw.metrics import linear_cka, mknn, relative_residual, retrieval_top1
@@ -59,7 +58,10 @@ def map_path(
 
 
 def cache_file(donor: str, layer: int, env: str, split: str, root: Path = CACHE) -> Path:
-    return Path(root) / MODEL_IDS.get(donor, donor) / f"layer{layer}" / env / f"{split}.safetensors"
+    from pkw.run.controls import model_id
+
+    mid = MODEL_IDS.get(donor) or model_id(donor)
+    return Path(root) / mid / f"layer{layer}" / env / f"{split}.safetensors"
 
 
 def load_cached(
@@ -181,14 +183,35 @@ def get_map(
 ):
     """Load ``results/maps/{env}/{donor}_L{layer}_{map}.pt`` or fit and save it. Returns
     (map, meta) where meta holds the fit and val diagnostics."""
+    from pkw.run.controls import fit_noise_map, is_native_view, load_any_map, parse_noise
+
     if map_name == "identity":
-        if donor != RECIPIENT:
+        if not is_native_view(donor):
             raise ValueError("the identity map only makes sense with the recipient as donor")
-        return IdentityMap(), {"map": "identity"}
+        return IdentityMap(), {"map": "identity", "donor": donor}
     path = map_path(env, donor, layer, map_name, maps_root)
     if path.exists() and not refit:
         ck = torch.load(path, map_location="cpu", weights_only=False)
-        return load_map(ck["state"]), ck["meta"]
+        return load_any_map(ck["state"]), ck["meta"]
+    if parse_noise(map_name):
+        if donor != RECIPIENT or layer != -1:
+            raise ValueError("noise maps act on the recipient's own tokens (donor dinov2, L-1)")
+        m, info = fit_noise_map(env, map_name, cache_root, maps_root)
+        Xv, Yv, (nv, tpf) = load_split_pairs(RECIPIENT, -1, env, "val", cache_root)
+        meta = {
+            "env": env,
+            "donor": donor,
+            "layer": layer,
+            "map": map_name,
+            "seed": seed,
+            "tokens_per_frame": tpf,
+            **info,
+            "diag": m.diag,
+            "geometry": val_geometry(m, Xv, Yv, nv),
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({"state": m.state_dict(), "meta": meta}, path)
+        return m, meta
     X, Y, (_, tpf) = load_split_pairs(donor, layer, env, "fit", cache_root)
     Xv, Yv, (nv, _) = load_split_pairs(donor, layer, env, "val", cache_root)
     log.info(

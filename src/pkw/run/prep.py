@@ -150,7 +150,10 @@ def main(argv: list[str] | None = None) -> int:
         else [(d, L, m) for d in a.donors for L in a.layers for m in a.maps]
     )
     from pkw.run.common import parse_canvas_donor
+    from pkw.run.controls import with_references
     from pkw.run.maps import cache_file, map_path
+
+    triples = with_references(triples)
 
     # CanViT canvases after t glimpses (E2 per-t maps) are big (1,024 dims) and only feed their
     # map: cache, fit and delete them one donor at a time, so the home quota holds one at most.

@@ -195,11 +195,11 @@ _ENCODERS: dict = {}
 
 
 def cached_encoder(donor: str, device):
-    """build_encoder(donor), kept across the jobs of one array task (one donor at a time)."""
+    """build_donor(donor) (S1 encoders and the control donors), kept across the jobs of one array task (one donor at a time)."""
     k = (donor, str(device))
     if k not in _ENCODERS:
-        from pkw.encoders import build_encoder
+        from pkw.run.controls import build_donor
 
         _ENCODERS.clear()
-        _ENCODERS[k] = build_encoder(donor, device=device)
+        _ENCODERS[k] = build_donor(donor, device=device)
     return _ENCODERS[k]
