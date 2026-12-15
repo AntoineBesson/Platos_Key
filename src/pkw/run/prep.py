@@ -94,8 +94,11 @@ def _cache_and_fit(a, triples) -> None:
 
     pairs = cache_pairs(a.task, triples)
     donors = sorted({d for d, _ in pairs})
+    created = []  # donor caches this prep writes: removed once their maps are fitted
     for split, encs in (missing_caches(a.task, donors, [], pairs=pairs) if pairs else {}).items():
         for enc, layers in encs.items():
+            if enc != RECIPIENT:
+                created += [(enc, L, split) for L in layers]
             cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
             log.info("cache: %s", " ".join(cmd))
             if not a.dry_run:
@@ -140,6 +143,15 @@ def _cache_and_fit(a, triples) -> None:
             g["retrieval_top1"],
             g["retrieval_gallery"],
         )
+    if getattr(a, "keep_caches", False):
+        return
+    from pkw.run.maps import cache_file
+
+    for enc, L, split in created:  # home quota: keep only the recipient's caches
+        f = cache_file(enc, L, a.task, split)
+        if f.exists():
+            log.info("removing %s (%d MB): its maps are fitted", f, f.stat().st_size >> 20)
+            f.unlink()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -158,6 +170,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data-dir", required=True)
     p.add_argument("--device", default="cuda")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument(
+        "--keep-caches",
+        action="store_true",
+        help="keep the donor caches this prep writes (default: removed once the maps are fitted)",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
