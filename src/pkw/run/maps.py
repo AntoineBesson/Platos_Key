@@ -193,6 +193,11 @@ def get_map(
     if path.exists() and not refit:
         ck = torch.load(path, map_location="cpu", weights_only=False)
         return load_any_map(ck["state"]), ck["meta"]
+    if "@" in map_name:  # cross-domain map (control (i)): fitted by pkw.run.xdomain, never here
+        raise FileNotFoundError(
+            f"{path} missing: fit it with `python -m pkw.run.xdomain --donors {donor} "
+            f"--maps {map_name.split('@')[0]} --tasks {env} --ade-root $ADE`"
+        )
     if parse_noise(map_name):
         if donor != RECIPIENT or layer != -1:
             raise ValueError("noise maps act on the recipient's own tokens (donor dinov2, L-1)")

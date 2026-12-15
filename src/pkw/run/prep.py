@@ -102,10 +102,14 @@ def _cache_and_fit(a, triples) -> None:
                 subprocess.run(cmd, check=True)
     if a.dry_run:
         return
-    from pkw.run.maps import get_map
+    from pkw.run.maps import get_map, map_path
 
     for donor, L, m in triples:
         if m == "identity":
+            continue
+        if "@" in m:  # cross-domain: fitted by pkw.run.xdomain before the sweep; check only
+            if not map_path(a.task, donor, L, m).exists():
+                raise FileNotFoundError(f"{m} for {donor} on {a.task}: run pkw.run.xdomain first")
             continue
         _, meta = get_map(
             a.task,

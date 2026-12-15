@@ -147,3 +147,44 @@ def test_prep_caches_only_what_missing_maps_need(caches):
     assert cache_pairs("pusht", t, maps) == [("dinov2", -1), ("dinov3", -1), ("siglip2", -1)]
     _get(caches, "dinov3", "ridge")  # now fitted: its cache is no longer needed
     assert cache_pairs("pusht", t, maps) == [("dinov2", -1), ("siglip2", -1)]
+
+
+def test_cross_domain_maps_are_saved_per_task_and_loaded_by_name(tmp_path):
+    """Known answer: an ADE20K-like source where Y = X R exactly; the saved @ade20k map
+    recovers R and loads in any task under its own name."""
+    from pkw.align.controls import random_semi_orthogonal
+    from pkw.run import xdomain
+    from pkw.types import TokenGrid
+
+    R = random_semi_orthogonal(12, 8, seed=3).float()
+
+    class Images:
+        def __len__(self):
+            return 40
+
+        def load(self, idx):
+            g = torch.Generator().manual_seed(sum(idx))
+            return torch.randn(len(idx), 4, 4, 12, generator=g), None
+
+    class Enc:
+        def __init__(self, W):
+            self.W = W
+
+        def encode(self, x, layers):
+            return {-1: TokenGrid(x @ self.W, None, "m", -1)}
+
+    fitted = xdomain.fit_xdomain(
+        Enc(R), {"dinov3": Enc(torch.eye(12))}, ["ridge"], Images(), n_fit=20, n_val=10
+    )
+    lm, meta = fitted[("dinov3", "ridge")]
+    assert meta["geometry_ade20k"]["val_residual"] < 1e-3
+    xdomain.save(
+        fitted, ["pusht", "wall"], maps_root=tmp_path / "maps", cache_root=tmp_path / "cache"
+    )
+    for task in ("pusht", "wall"):
+        m, meta2 = get_map(task, "dinov3", -1, "ridge@ade20k", maps_root=tmp_path / "maps")
+        assert meta2["env"] == task and meta2["geometry"] is None  # no task cache here
+        x = torch.randn(3, 12)
+        assert torch.allclose(m(x), x @ R, atol=1e-3)
+    with pytest.raises(FileNotFoundError, match="xdomain"):
+        get_map("pusht", "siglip2", -1, "procrustes@ade20k", maps_root=tmp_path / "maps")

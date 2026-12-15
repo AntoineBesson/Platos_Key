@@ -85,3 +85,9 @@ phases:
       donor: [dinov2_lr128]
       map: [identity]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: cross_domain           # control (i): maps fitted on ADE20K (pkw.run.xdomain, run it
+    grid:                        # first), planned on the task; 20 episodes as the floors
+      task: [pusht, wall]
+      donor: [dinov3]
+      map: [procrustes@ade20k, ridge@ade20k]
+      seed: [99, 100, 101, 102]

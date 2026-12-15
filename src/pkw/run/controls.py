@@ -261,8 +261,8 @@ def cache_pairs(env: str, triples, maps_root=None) -> list[tuple[str, int]]:
     kw = {"root": maps_root} if maps_root is not None else {}
     need: set[tuple[str, int]] = set()
     for d, L, m in triples:
-        if m == "identity" or map_path(env, d, L, m, **kw).exists():
-            continue
+        if m == "identity" or "@" in m or map_path(env, d, L, m, **kw).exists():
+            continue  # cross-domain maps (@ade20k) are fitted by pkw.run.xdomain
         p = parse_noise(m)
         if p:
             need.add(("dinov2", -1))
