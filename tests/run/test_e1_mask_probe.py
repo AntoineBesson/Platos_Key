@@ -20,16 +20,12 @@ def test_patch_fractions_known_boxes():
     assert f[0, 3, 1] == pytest.approx(0.5) and f[0, :, 1].sum() == pytest.approx(0.5)
 
 
-def test_pusht_geometry_matches_the_rendered_frame():
+def test_pusht_geometry_matches_the_rendered_frame(dinowm_setup):
     pytest.importorskip("pymunk")
-    from pkw.run.e1_mask_probe import pusht_geometries
-    from pkw.wm.dinowm import setup
+    from env.pusht.pusht_env import PushTEnv
 
-    try:
-        setup(hub=False)
-        from env.pusht.pusht_env import PushTEnv
-    except Exception as e:  # pragma: no cover
-        pytest.skip(f"PushT env not importable: {e}")
+    from pkw.run.e1_mask_probe import pusht_geometries
+
     state = torch.tensor([[120.0, 380.0, 300.0, 200.0, 0.7]])
     agent, block = pusht_geometries(state)[0]
     assert agent.centroid.x == pytest.approx(120, abs=0.5) and agent.area == pytest.approx(

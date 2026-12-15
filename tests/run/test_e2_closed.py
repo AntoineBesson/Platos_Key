@@ -104,15 +104,10 @@ class _Pre:
         return a
 
 
-def test_hook_feeds_every_mpc_round_to_the_canvas():
+def test_hook_feeds_every_mpc_round_to_the_canvas(dinowm_setup):
     """The real MPCPlanner loop from the submodule, with stand-in CEM, env and evaluator."""
-    from pkw.wm.dinowm import setup
+    import planning.mpc as mpc
 
-    try:
-        setup(hub=False)
-        import planning.mpc as mpc
-    except Exception as e:  # pragma: no cover
-        pytest.skip(f"DINO-WM planning not importable: {e}")
     from pkw.run.e2_closed import closed_loop_hook
     from pkw.wm.adapter import to_uint8_frames
 
