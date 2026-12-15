@@ -37,6 +37,7 @@ Protocol (after Garrido et al., arXiv 2502.11831; rule 4):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import logging
 import random
@@ -284,48 +285,81 @@ def accuracy_ci(per_set: Tensor, n_boot: int = 2000, seed: int = 0) -> dict:
     }
 
 
-def score_sets(rec, source, data_sets, set_ids, frame_step, context, agg) -> dict:
-    out = {}
+def score_sets(rec, sources: dict, data_sets, set_ids, frame_step, context) -> dict:
+    """{config: {set id: [(possible, per-window surprises)]}}, every movie decoded once and
+    scored by every source (sources sharing a donor share its frame tokens through the cache
+    of ``donor_frame_tokens``)."""
+    out: dict[str, dict] = {k: {} for k in sources}
     for sid in set_ids:
-        items = []
         for mv in data_sets[sid]:
-            s = movie_surprise(rec, source, IntPhysDev.frames(mv, frame_step), context)
-            items.append((mv.possible, float(s.max() if agg == "max" else s.mean())))
-        out[sid] = items
+            frames = IntPhysDev.frames(mv, frame_step)
+            for k, src in sources.items():
+                s = movie_surprise(rec, src, frames, context)
+                out[k].setdefault(sid, []).append((mv.possible, s))
     return out
+
+
+def aggregate(scores: dict, agg: str) -> dict:
+    """Per-window surprises -> one per movie (max or mean)."""
+    return {
+        sid: [(p, float(s.max() if agg == "max" else s.mean())) for p, s in items]
+        for sid, items in scores.items()
+    }
 
 
 # -- maps -------------------------------------------------------------------------------------
 
 
 @torch.no_grad()
-def map_pairs(rec, frame_tokens_fn, movies, frame_step, window, pairing, per_movie=4, seed=0):
-    """(donor tubelet tokens X [n, ds], V-JEPA tokens Y [n, D]) from non-overlapping windows."""
+def map_windows(rec, movies, frame_step, window, per_movie=4, seed=0) -> list[tuple]:
+    """Non-overlapping windows of each movie with their V-JEPA 2 tokens, encoded once and
+    shared by every donor and pairing: [(movie, start, tokens [T', G, G, D] fp16)]."""
     rng = random.Random(seed)
-    X, Y = [], []
+    out = []
     for mv in movies:
         fr = IntPhysDev.frames(mv, frame_step)
         starts = window_starts(len(fr), window, window)
-        if not starts:
-            continue
-        tok = frame_tokens_fn(fr)
-        for s in rng.sample(starts, min(per_movie, len(starts))):
-            y = rec.encode(fr[None, s : s + window])[0]  # [T', G, G, D]
-            x = tubelet_tokens(tok[s : s + window], pairing, rec.tubelet)
-            X.append(x.reshape(-1, x.shape[-1]).half().cpu())
-            Y.append(y.reshape(-1, y.shape[-1]).half().cpu())
-    return torch.cat(X), torch.cat(Y)
+        for s in sorted(rng.sample(starts, min(per_movie, len(starts)))):
+            out.append((mv, s, rec.encode(fr[None, s : s + window])[0].half().cpu()))
+    return out
+
+
+@torch.no_grad()
+def map_pairs(frame_tokens_fn, windows, frame_step, window, pairings, tubelet=2) -> dict:
+    """{pairing: (donor tubelet tokens X [n, ds], V-JEPA tokens Y [n, D])}."""
+    X = {p: [] for p in pairings}
+    Y = []
+    by_movie: dict = {}
+    for mv, s, y in windows:
+        by_movie.setdefault(id(mv), (mv, []))[1].append((s, y))
+    for mv, items in by_movie.values():
+        tok = frame_tokens_fn(IntPhysDev.frames(mv, frame_step))
+        for s, y in items:
+            Y.append(y.reshape(-1, y.shape[-1]))
+            for p in pairings:
+                x = tubelet_tokens(tok[s : s + window], p, tubelet)
+                X[p].append(x.reshape(-1, x.shape[-1]).half())
+    Yc = torch.cat(Y)
+    return {p: (torch.cat(X[p]), Yc) for p in pairings}
 
 
 def donor_frame_tokens(encoder, batch: int = 32):
+    """frames -> donor tokens [T, G, G, D]; the last movie's tokens are kept, so the maps of
+    one donor scoring the same movie encode it once."""
+    last: dict = {}
+
     @torch.no_grad()
     def fn(frames: Tensor) -> Tensor:
-        return torch.cat(
-            [
-                encoder.encode(frames[i : i + batch], [-1])[-1].tokens.float().cpu()
-                for i in range(0, len(frames), batch)
-            ]
-        )
+        key = hashlib.sha1(frames.contiguous().numpy().tobytes()).hexdigest()
+        if last.get("key") != key:
+            last["key"] = key
+            last["tok"] = torch.cat(
+                [
+                    encoder.encode(frames[i : i + batch], [-1])[-1].tokens.float().cpu()
+                    for i in range(0, len(frames), batch)
+                ]
+            )
+        return last["tok"]
 
     return fn
 
@@ -368,34 +402,43 @@ def run(
     # 1. protocol choices on the val half, native recipient
     nat_val = {}
     for c in contexts:
-        src = native_source(rec, window, stride)
+        sc = score_sets(
+            rec, {"native": native_source(rec, window, stride)}, sets, val_ids, frame_step, c
+        )["native"]
         for agg in aggs:
-            acc = pairwise_accuracy(score_sets(rec, src, sets, val_ids, frame_step, c, agg))
+            acc = pairwise_accuracy(aggregate(sc, agg))
             nat_val[(c, agg)] = float(acc.mean()) if len(acc) else 0.0
     context, agg = max(nat_val, key=nat_val.get)
 
     # 2. maps, fitted on val-half movies; pairing by ridge token residual on other val sets
-    fit_movies = [m for s in map_fit_sets for m in sets[s]]
-    val_movies = [m for s in map_val_sets for m in sets[s]]
+    fit_win = map_windows(
+        rec, [m for s_ in map_fit_sets for m in sets[s_]], frame_step, window, seed=seed
+    )
+    val_win = map_windows(
+        rec, [m for s_ in map_val_sets for m in sets[s_]], frame_step, window, seed=seed + 1
+    )
     tpf = rec.grid * rec.grid
     fitted, pairing_scores = {}, {}
     for name, enc in donors.items():
         fn = donor_frame_tokens(enc)
+        tr = map_pairs(fn, fit_win, frame_step, window, pairings, rec.tubelet)
+        va = map_pairs(fn, val_win, frame_step, window, pairings, rec.tubelet)
         best = None
         for pairing in pairings:
-            X, Y = map_pairs(rec, fn, fit_movies, frame_step, window, pairing, seed=seed)
-            Xv, Yv = map_pairs(rec, fn, val_movies, frame_step, window, pairing, seed=seed + 1)
+            (X, Y), (Xv, Yv) = tr[pairing], va[pairing]
             ridge, _ = fit_map("ridge", X, Y, Xv, Yv, tpf, seed=seed)
             r = val_geometry(ridge, Xv, Yv, len(Xv) // tpf)["val_residual"]
             pairing_scores[f"{name}/{pairing}"] = r
             if best is None or r < best[0]:
-                best = (r, pairing, X, Y, Xv, Yv)
-        _, pairing, X, Y, Xv, Yv = best
+                best = (r, pairing)
+        pairing = best[1]
+        (X, Y), (Xv, Yv) = tr[pairing], va[pairing]
         for m in maps:
             lm, info = fit_map(m, X, Y, Xv, Yv, tpf, seed=seed)
             geo = val_geometry(lm, Xv, Yv, len(Xv) // tpf)
             fitted[(name, m)] = (lm, pairing, info, geo, fn)
-        del X, Y, Xv, Yv
+        del tr, va, X, Y, Xv, Yv
+    del fit_win, val_win
 
     # 3. test half, once per config
     configs = {
@@ -404,11 +447,12 @@ def run(
     }
     for (name, m), (lm, pairing, *_rest, fn) in fitted.items():
         configs[f"{name}/{m}"] = donor_source(fn, lm, window, stride, pairing, rec.tubelet)
+    all_scores = score_sets(rec, configs, sets, test_ids, frame_step, context)
     per_block: dict[str, dict] = {}
-    for cfg, src in configs.items():
-        scores = score_sets(rec, src, sets, test_ids, frame_step, context, agg)
-        for b in sorted({s.split("/")[0] for s in test_ids}):
-            sb = {s: v for s, v in scores.items() if s.startswith(b + "/")}
+    for cfg in configs:
+        scores = aggregate(all_scores[cfg], agg)
+        for b in sorted({s_.split("/")[0] for s_ in test_ids}):
+            sb = {k: v for k, v in scores.items() if k.startswith(b + "/")}
             per_block.setdefault(b, {})[cfg] = accuracy_ci(pairwise_accuracy(sb), seed=seed)
     rows = []
     for b, d in per_block.items():
