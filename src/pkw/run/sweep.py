@@ -134,7 +134,7 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
             j["task"],
             {"task": j["task"], "donors": set(), "layers": set(), "maps": set(), "triples": set()},
         )
-        if j.get("map") != "identity":
+        if j.get("map") not in ("identity", "own_wm"):
             donor = j["donor"]
             if j.get("exp") == "e2_glimpse":
                 from pkw.run.e2_glimpse import map_donor
