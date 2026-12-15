@@ -132,3 +132,18 @@ def test_native_view_donors_take_the_identity_map(tmp_path):
     with pytest.raises(ValueError):
         get_map("pusht", "dinov2_b", -1, "identity", maps_root=tmp_path)
     assert model_id("dinov2_b") == "dinov2_vitb14"
+
+
+def test_prep_caches_only_what_missing_maps_need(caches):
+    from pkw.run.controls import cache_pairs
+
+    maps = caches / "maps"
+    t = [
+        ("dinov3", -1, "ridge"),
+        ("dinov2", -1, "noise_cov+siglip2+ridge"),
+        ("dinov2", -1, "noise_iso+dinov3+ridge"),
+        ("dinov2_lr128", -1, "identity"),
+    ]
+    assert cache_pairs("pusht", t, maps) == [("dinov2", -1), ("dinov3", -1), ("siglip2", -1)]
+    _get(caches, "dinov3", "ridge")  # now fitted: its cache is no longer needed
+    assert cache_pairs("pusht", t, maps) == [("dinov2", -1), ("siglip2", -1)]

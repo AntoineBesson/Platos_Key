@@ -148,8 +148,12 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
         p["donors"] |= {d for d, _, _ in p["triples"]}
         p = {k: sorted(v) if isinstance(v, set) else v for k, v in p.items()}
         kw = {"root": cache_root} if cache_root else {}
-        pairs = sorted({(d, L) for d, L, _ in p["triples"]})
-        p["missing"] = missing_caches(t, p["donors"], p["layers"], pairs=pairs, **kw)
+        from pkw.run.controls import cache_pairs
+
+        pairs = cache_pairs(t, p["triples"])
+        p["missing"] = (
+            missing_caches(t, p["donors"], p["layers"], pairs=pairs, **kw) if pairs else {}
+        )
         out.append(p)
     return out
 

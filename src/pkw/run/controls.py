@@ -238,3 +238,26 @@ def with_references(triples) -> list[tuple[str, int, str]]:
         if (d, L, m) not in out:
             out.append((d, L, m))
     return out
+
+
+def cache_pairs(env: str, triples, maps_root=None) -> list[tuple[str, int]]:
+    """(donor, layer) feature caches that fitting the missing maps among ``triples`` needs.
+
+    A map already in results/maps/ needs no cache (the home quota on the cluster is tight, and
+    caches of fitted maps were deleted). A missing noise map needs the recipient's val cache
+    and, for ``cov``, its reference donor's cache."""
+    from pkw.run.maps import map_path
+
+    kw = {"root": maps_root} if maps_root is not None else {}
+    need: set[tuple[str, int]] = set()
+    for d, L, m in triples:
+        if m == "identity" or map_path(env, d, L, m, **kw).exists():
+            continue
+        p = parse_noise(m)
+        if p:
+            need.add(("dinov2", -1))
+            if p["kind"] == "cov":
+                need.add((p["donor"], p["layer"]))
+        else:
+            need.add((d, int(L)))
+    return sorted(need)

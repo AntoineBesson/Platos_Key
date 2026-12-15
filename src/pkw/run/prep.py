@@ -90,9 +90,11 @@ def _cache_and_fit(a, triples) -> None:
     """Cache what ``triples`` (donor, layer, map) need, then fit and save their maps."""
     if not triples:
         return
-    pairs = sorted({(d, L) for d, L, _ in triples})
+    from pkw.run.controls import cache_pairs
+
+    pairs = cache_pairs(a.task, triples)
     donors = sorted({d for d, _ in pairs})
-    for split, encs in missing_caches(a.task, donors, [], pairs=pairs).items():
+    for split, encs in (missing_caches(a.task, donors, [], pairs=pairs) if pairs else {}).items():
         for enc, layers in encs.items():
             cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
             log.info("cache: %s", " ".join(cmd))
