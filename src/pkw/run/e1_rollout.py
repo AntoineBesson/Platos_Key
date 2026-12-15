@@ -17,6 +17,16 @@ encodings of the true future frames. Written to ``results/e1_rollout/{run_id}/me
   with its own encoder, as the planner does), swapped vs native. Candidate 0 is the true action
   sequence, the others add Gaussian noise of growing scale to the actions that shape the future.
 
+Added 15 Dec 2026 (S6 review, control (g); job field ``metrics: v2`` marks the runs that have
+them, so they do not collide with the earlier keys):
+
+- ``swapped_mapped_target`` and ``mse_ratio_mapped_by_horizon``: the swapped prediction against
+  the *mapped* encoding of the true future, f(E_s(o_k)), the target the planner actually compares
+  with, and its paired MSE ratio to the native prediction's error (rho tilde of the paper);
+- ``ranking_full`` and ``ranking_proprio``: the ranking under DINO-WM's full planning cost
+  (visual + alpha * proprio, alpha from the task's plan config) and under the proprio term alone,
+  next to ``ranking`` (visual term only).
+
 Held-out = DINO-WM's own validation trajectories (test in our splits). Maps come from
 ``pkw.run.maps.get_map`` (fit split, hyperparameters on val).
 """
@@ -91,13 +101,14 @@ def max_horizon(seq_lengths: list[int], num_hist: int, frameskip: int) -> int:
 def build_batch(data, windows: list[Window], num_hist: int, frameskip: int, horizon: int) -> dict:
     """Stack windows: visual_hist [B, n, 3, h, w], proprio_hist [B, n, P],
     acts [B, n + H - 1, frameskip * a], visual_future [B, H, 3, h, w]."""
-    vh, ph, vf, acts = [], [], [], []
+    vh, ph, vf, pf, acts = [], [], [], [], []
     for w in windows:
         hist, fut, act_t = window_times(w, num_hist, frameskip, horizon)
         d = data.get(w.traj, hist + fut)
         vh.append(d["visual"][:num_hist])
         vf.append(d["visual"][num_hist:])
         ph.append(d["proprio"][:num_hist])
+        pf.append(d["proprio"][num_hist:])
         a = data.all_actions(w.traj)
         acts.append(torch.stack([a[t : t + frameskip].reshape(-1) for t in act_t]).float())
     return {
@@ -105,6 +116,7 @@ def build_batch(data, windows: list[Window], num_hist: int, frameskip: int, hori
         "proprio_hist": torch.stack(ph),
         "acts": torch.stack(acts),
         "visual_future": torch.stack(vf),
+        "proprio_future": torch.stack(pf),
     }
 
 
@@ -117,15 +129,24 @@ def encode_visual(wm, x: Tensor, encoder=None) -> Tensor:
     return rearrange(z, "(b t) p d -> b t p d", b=b)
 
 
+# Weight of the proprio term in DINO-WM's planning objective (conf/plan_*.yaml ``alpha``).
+PLAN_ALPHA = {"pusht": 1.0, "wall": 1.0, "point_maze": 0.0}
+
+
 @torch.no_grad()
-def rollout_from_tokens(wm, z_hist: Tensor, proprio_hist: Tensor, acts: Tensor) -> Tensor:
+def rollout_from_tokens(
+    wm, z_hist: Tensor, proprio_hist: Tensor, acts: Tensor, with_proprio: bool = False
+):
     """VWorldModel.rollout from given history tokens. Returns predicted visual latents
-    [B, H, N, D] for the H = acts.shape[1] - n + 1 future steps."""
+    [B, H, N, D] for the H = acts.shape[1] - n + 1 future steps (and the predicted proprio
+    embeddings [B, H, P] if ``with_proprio``)."""
     b, n = z_hist.shape[:2]
     fixed = _FixedTokens(rearrange(z_hist, "b t p d -> (b t) p d"))
     obs0 = {"visual": torch.zeros(b, n, 3, 1, 1, device=z_hist.device), "proprio": proprio_hist}
     with swap_encoder(wm, fixed):
         z_obses, _ = wm.rollout(obs0, acts)
+    if with_proprio:
+        return z_obses["visual"][:, n:], z_obses["proprio"][:, n:]
     return z_obses["visual"][:, n:]
 
 
@@ -142,7 +163,9 @@ def candidate_actions(
 
 
 @torch.no_grad()
-def compare_batch(wm, swapped, batch: dict, n_candidates: int = 16, gen=None, device="cpu") -> dict:
+def compare_batch(
+    wm, swapped, batch: dict, n_candidates: int = 16, gen=None, device="cpu", alpha: float = 1.0
+) -> dict:
     """Native vs swapped rollouts and candidate costs for one batch of windows."""
     gen = gen or torch.Generator().manual_seed(0)
     vh = batch["visual_hist"].to(device)
@@ -153,13 +176,15 @@ def compare_batch(wm, swapped, batch: dict, n_candidates: int = 16, gen=None, de
     zn_hist = encode_visual(wm, vh)
     zs_hist = encode_visual(wm, vh, swapped)
     target = encode_visual(wm, vf)  # native latents of the true future frames
-    goal_sw = encode_visual(wm, vf[:, -1:], swapped)[:, 0]
+    target_m = encode_visual(wm, vf, swapped)  # mapped latents: what the planner compares with
+    goal_sw = target_m[:, -1]
     pred_n = rollout_from_tokens(wm, zn_hist, ph, acts)
     pred_s = rollout_from_tokens(wm, zs_hist, ph, acts)
     out = {
         "pred_native": pred_n,
         "pred_swapped": pred_s,
         "target": target,
+        "target_mapped": target_m,
         "z_hist_native": zn_hist,
         "z_hist_swapped": zs_hist,
     }
@@ -172,13 +197,25 @@ def compare_batch(wm, swapped, batch: dict, n_candidates: int = 16, gen=None, de
         def rep(x):
             return x.repeat_interleave(n_candidates, 0)
 
-        fn = rollout_from_tokens(wm, rep(zn_hist), rep(ph), flat)[:, -1]
-        fs = rollout_from_tokens(wm, rep(zs_hist), rep(ph), flat)[:, -1]
+        fn, qn = rollout_from_tokens(wm, rep(zn_hist), rep(ph), flat, with_proprio=True)
+        fs, qs = rollout_from_tokens(wm, rep(zs_hist), rep(ph), flat, with_proprio=True)
+        fn, fs, qn, qs = fn[:, -1], fs[:, -1], qn[:, -1], qs[:, -1]
         gn, gs = rep(target[:, -1]), rep(goal_sw)
-        cn = ((fn.double() - gn.double()) ** 2).reshape(b * n_candidates, -1).mean(1)
-        cs = ((fs.double() - gs.double()) ** 2).reshape(b * n_candidates, -1).mean(1)
-        out["cost_native"] = cn.reshape(b, n_candidates).cpu()
-        out["cost_swapped"] = cs.reshape(b, n_candidates).cpu()
+        # Goal proprio as the planner embeds it (the same on both sides: no image involved).
+        gq = rep(wm.encode_proprio(batch["proprio_future"][:, -1:].to(device))[:, 0])
+
+        def mse(a, g):
+            return ((a.double() - g.double()) ** 2).reshape(b * n_candidates, -1).mean(1)
+
+        def shaped(x):
+            return x.reshape(b, n_candidates).cpu()
+
+        cn, cs = mse(fn, gn), mse(fs, gs)
+        pn, ps = mse(qn, gq), mse(qs, gq)
+        out["cost_native"], out["cost_swapped"] = shaped(cn), shaped(cs)
+        out["cost_proprio_native"], out["cost_proprio_swapped"] = shaped(pn), shaped(ps)
+        out["cost_full_native"] = shaped(cn + alpha * pn)
+        out["cost_full_swapped"] = shaped(cs + alpha * ps)
     return out
 
 
@@ -190,6 +227,7 @@ def summarize(parts: list[dict]) -> dict:
     """Merge per-batch outputs into the metrics of one run."""
     cat = {k: torch.cat([p[k] for p in parts]) for k in parts[0]}
     pn, ps, tg = cat["pred_native"], cat["pred_swapped"], cat["target"]
+    tm = cat.get("target_mapped")
     sw = rollout_errors(_steps(ps), _steps(tg))
     nat = rollout_errors(_steps(pn), _steps(tg))
     div = rollout_errors(_steps(ps), _steps(pn))
@@ -214,6 +252,17 @@ def summarize(parts: list[dict]) -> dict:
         "start": start,
         "mse_ratio_by_horizon": ratio,
     }
+    if tm is not None:
+        swm = rollout_errors(_steps(ps), _steps(tm))
+        m["swapped_mapped_target"] = swm
+        ratio_m = []
+        for k in range(len(swm["horizon"])):
+            r = torch.tensor(swm["mse_per_sample"][k]) / torch.tensor(nat["mse_per_sample"][k])
+            ci = bootstrap_ci(r)
+            ratio_m.append(
+                {"horizon": k + 1, "mse_ratio": ci["mean"], "ci95": [ci["lo"], ci["hi"]]}
+            )
+        m["mse_ratio_mapped_by_horizon"] = ratio_m
     for name, d in (("swapped", sw), ("native", nat)):
         m[f"{name}_cos_ci95"] = [bootstrap_ci(torch.tensor(v)) for v in d["cos_per_sample"]]
     if "cost_native" in cat:
@@ -222,6 +271,14 @@ def summarize(parts: list[dict]) -> dict:
         for name in ("native", "swapped"):
             c = cat[f"cost_{name}"]
             m["ranking"][f"true_is_best_{name}"] = float((c.argmin(1) == 0).double().mean())
+    for term in ("full", "proprio"):
+        if f"cost_{term}_native" not in cat:
+            continue
+        r = action_ranking(cat[f"cost_{term}_swapped"], cat[f"cost_{term}_native"])
+        for name in ("native", "swapped"):
+            c = cat[f"cost_{term}_{name}"]
+            r[f"true_is_best_{name}"] = float((c.argmin(1) == 0).double().mean())
+        m[f"ranking_{term}"] = r
     return m
 
 
@@ -236,7 +293,15 @@ def run(job: dict, wm, swapped, data, out: Path, device: str = "cpu", batch_size
     parts = []
     for i in range(0, len(wins), batch_size):
         b = build_batch(data, wins[i : i + batch_size], nh, fs, H)
-        r = compare_batch(wm, swapped, b, int(job.get("n_candidates", 16)), gen, device)
+        r = compare_batch(
+            wm,
+            swapped,
+            b,
+            int(job.get("n_candidates", 16)),
+            gen,
+            device,
+            alpha=PLAN_ALPHA.get(job.get("task"), 1.0),
+        )
         parts.append({k: v.cpu() for k, v in r.items()})
     m = summarize(parts)
     m.update(
@@ -282,6 +347,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n-candidates", type=int, default=16)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--batch-size", type=int, default=8)
+    p.add_argument(
+        "--metrics",
+        default=None,
+        help="v2: the runs with mapped targets and full-cost ranking (keys apart from v1)",
+    )
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--run-id", default=None)
     p.add_argument("--force", action="store_true", help="replace an existing test run")
@@ -299,6 +369,8 @@ def main(argv: list[str] | None = None) -> int:
         "n_candidates": a.n_candidates,
         "seed": a.seed,
     }
+    if a.metrics:
+        job["metrics"] = a.metrics
     job["key"] = job_key(job)
     guard_test_once(job, force=a.force)  # before loading anything
     from pkw.run.maps import get_map

@@ -193,6 +193,7 @@ def job_argv(job: dict) -> list[str]:
             str(job["n_candidates"]),
             "--seed",
             str(job["seed"]),
+            *(["--metrics", job["metrics"]] if job.get("metrics") else []),
         ]
     if job["exp"] == "e2_glimpse":
         return [
