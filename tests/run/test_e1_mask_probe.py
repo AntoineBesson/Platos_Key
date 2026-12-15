@@ -9,6 +9,7 @@ from pkw.run.e1_mask_probe import TokenRidge, patch_fractions, run, soft_iou
 
 
 def test_patch_fractions_known_boxes():
+    pytest.importorskip("shapely", reason="shapely comes with the wm extra")
     from shapely.geometry import box
 
     step = 512 / 14
@@ -22,6 +23,7 @@ def test_patch_fractions_known_boxes():
 
 def test_pusht_geometry_matches_the_rendered_frame(dinowm_setup):
     pytest.importorskip("pymunk")
+    pytest.importorskip("shapely")
     from env.pusht.pusht_env import PushTEnv
 
     from pkw.run.e1_mask_probe import pusht_geometries
