@@ -101,10 +101,14 @@ def task_seconds(group: list[dict]) -> tuple[float, float]:
 def _cache_factor(enc: str) -> float:
     """Encoding cost relative to DINOv2; a CanViT canvas after n glimpses runs n glimpses."""
     from pkw.run.common import parse_canvas_donor
+    from pkw.run.e2_closed import MAX_ROUNDS, parse_acc_donor
 
     parsed = parse_canvas_donor(enc)
     if parsed:
         return DONOR_FACTOR["canvit"] * parsed[1]
+    acc = parse_acc_donor(enc)
+    if acc:  # on average (R + 1) / 2 rounds of g glimpses, plus decoding R frames
+        return DONOR_FACTOR["canvit"] * acc[1] * (MAX_ROUNDS + 1) / 2 + 1.0
     return DONOR_FACTOR.get(enc, 1.05)
 
 
@@ -220,6 +224,8 @@ def job_argv(job: dict) -> list[str]:
             str(job.get("glimpse_seed", 0)),
             "--map-fit",
             job.get("map_fit", "t1"),
+            "--mode",
+            job.get("mode", "fresh"),
         ]
     raise KeyError(job["exp"])
 
@@ -247,6 +253,22 @@ def _canonical(jobs: list[dict]) -> list[dict]:
 
     out, seen = [], set()
     for j in jobs:
+        if j.get("exp") == "e2_glimpse":
+            from pkw.run.e2_glimpse import glimpse_job
+
+            # Validates the job (e.g. an unset closed-loop map) before anything is submitted.
+            glimpse_job(
+                j["task"],
+                j["order"],
+                j["n_glimpses"],
+                j["map"],
+                j["planner"],
+                j["seed"],
+                j["n_evals"],
+                j.get("glimpse_seed", 0),
+                mode=j.get("mode", "fresh"),
+                map_fit=j.get("map_fit", "t1"),
+            )
         if (
             j.get("exp") == "e2_glimpse"
             and j.get("map_fit") == "per_t"

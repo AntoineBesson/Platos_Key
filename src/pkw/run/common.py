@@ -32,6 +32,9 @@ MODEL_IDS = {
     "canvit": "canvit_vitb16",
 }
 RECIPIENT = "dinov2"
+# Planning-val block (paper 4.2, fixed 15 Dec 2026): 4 seeds x 5 episodes, for planning-level
+# choices (closed-loop E2 map); never used for a reported number. Evaluation stays 99 to 108.
+PLANNING_VAL_SEEDS = (200, 201, 202, 203)
 
 FULL_SCENE_FIRST = ("c2f", "eg_c2f")  # orders whose first glimpse is the whole scene
 _CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)$")

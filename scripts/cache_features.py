@@ -334,9 +334,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         enc = make_encoder(name, a.device, DTYPES[a.dtype])
         layers = resolve_layers(a.layers, getattr(enc, "depth", 0))
         t0 = time.time()
+        src = source
+        if hasattr(enc, "history_offsets"):  # E2 closed-loop canvases need earlier frames
+            from pkw.run.e2_closed import history_source
+
+            src = history_source(source, enc.history_offsets)
         paths = cache_split(
             enc,
-            source,
+            src,
             frame_ids,
             layers,
             a.out,

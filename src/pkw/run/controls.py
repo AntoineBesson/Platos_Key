@@ -95,6 +95,16 @@ def build_donor(name: str, device=None, dtype=torch.float32, **kw):
     m = LOWRES.match(name)
     if m:
         return LowResEncoder(build_encoder("dinov2", device=device, dtype=dtype, **kw), m.group(1))
+    from pkw.run.e2_closed import AccumulatedCanvasEncoder, parse_acc_donor
+
+    acc = parse_acc_donor(name)
+    if acc is not None:
+        from pkw.active import build_canvas_encoder
+
+        inner = build_canvas_encoder(
+            acc[0], acc[1], seed=0, device=device, dtype=dtype, incremental=True
+        )
+        return AccumulatedCanvasEncoder(inner, acc[1])
     parsed = parse_canvas_donor(name)
     if parsed is not None:
         from pkw.active import build_canvas_encoder

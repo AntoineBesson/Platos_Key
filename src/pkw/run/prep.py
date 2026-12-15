@@ -159,7 +159,9 @@ def main(argv: list[str] | None = None) -> int:
 
     # CanViT canvases after t glimpses (E2 per-t maps) are big (1,024 dims) and only feed their
     # map: cache, fit and delete them one donor at a time, so the home quota holds one at most.
-    canvas = sorted({d for d, _, _ in triples if parse_canvas_donor(d)})
+    from pkw.run.e2_closed import parse_acc_donor
+
+    canvas = sorted({d for d, _, _ in triples if parse_canvas_donor(d) or parse_acc_donor(d)})
     rest = [t for t in triples if t[0] not in canvas]
     _cache_and_fit(a, rest)
     for d in canvas:

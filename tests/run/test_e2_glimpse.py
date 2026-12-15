@@ -49,8 +49,16 @@ def test_e2_plans_through_the_swapped_canvas_and_logs_pixels(tmp_path):
 def test_e2_rejects_unwired_modes_and_unknown_orders():
     with pytest.raises(ValueError):
         glimpse_job("pusht", "spiral", 4, "procrustes", "cem", 99, 5)
-    with pytest.raises(NotImplementedError):
-        glimpse_job("pusht", "c2f", 4, "procrustes", "mpc_cem", 99, 5, mode="incremental")
+    with pytest.raises(ValueError):  # the closed loop needs MPC
+        glimpse_job("pusht", "c2f", 4, "procrustes", "cem", 99, 5, mode="incremental")
+    with pytest.raises(ValueError):  # the accumulated map is for the closed loop only
+        glimpse_job("pusht", "c2f", 4, "ridge", "cem", 99, 5, map_fit="accumulated")
+    j = glimpse_job(
+        "pusht", "c2f", 2, "ridge", "mpc_cem", 99, 5, mode="incremental", map_fit="accumulated"
+    )
+    from pkw.run.e2_glimpse import map_donor
+
+    assert map_donor(j) == "canvit_acc_c2f_g2" and j["mode"] == "incremental"
 
 
 def test_per_t_map_jobs_keys_and_donors():
