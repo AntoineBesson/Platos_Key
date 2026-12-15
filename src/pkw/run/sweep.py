@@ -292,7 +292,12 @@ def build(
     jobs = _canonical(expand_jobs(cfg, phases))
     done = completed(cfg["exp"], results)
     todo = [j for j in jobs if j["key"] not in done]
-    groups = group_jobs(todo, cfg.get("group_by"))
+    # A phase may group more finely than the experiment (long MPC jobs: one seed per task).
+    by_phase: dict[str, list[dict]] = defaultdict(list)
+    for j in todo:
+        by_phase[j.get("phase")].append(j)
+    gb = {ph["name"]: ph.get("group_by", cfg.get("group_by")) for ph in cfg["phases"]}
+    groups = [g for ph, js in by_phase.items() for g in group_jobs(js, gb.get(ph))]
     tasks = [{"jobs": g, "seconds": task_seconds(g)} for g in groups]
     preps = preps_for(todo, cache_root)
     for p in preps:

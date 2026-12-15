@@ -41,6 +41,7 @@ phases:
   # The fresh-mode MPC rows are its baseline: same planner, new canvas every round.
   - name: closed_val             # map choice on the planning-val seeds 200 to 203 (20 episodes,
     overrides: {mode: incremental, planner: mpc_cem}   # never used for evaluation): the
+    group_by: [task, order, n_glimpses, mode, map_fit, seed]
     grid:                        # open-loop per-t map vs a map fitted on accumulated canvases
       task: [pusht, wall]
       order: [eg_c2f]
@@ -49,6 +50,7 @@ phases:
       seed: [200, 201, 202, 203]
   - name: closed                 # evaluation; map_fit is set from closed_val before submitting
     overrides: {planner: mpc_cem, map_fit: from_closed_val}
+    group_by: [task, order, n_glimpses, mode, seed]   # one seed (5 MPC episodes) per array task
     grid:
       task: [pusht, wall]
       order: [eg_c2f]
