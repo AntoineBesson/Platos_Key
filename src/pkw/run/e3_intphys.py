@@ -487,6 +487,49 @@ def run(
     return res
 
 
+@torch.no_grad()
+def diagnose(
+    rec, data: IntPhysDev, n_sets: int, frame_step: int, window: int, stride: int, contexts=(4, 8)
+) -> dict:
+    """Smoke check of the native scorer on the first ``n_sets`` sets of each block: per movie,
+    its flag, the raw ``status.json`` header, frame files, and the native per-window surprise,
+    next to the surprise when the target frames are reversed in time (a working predictor finds
+    the reversed future more surprising)."""
+    out = []
+    sets = data.sets()
+    by_block: dict[str, list[str]] = {}
+    for sid in sorted(sets):
+        by_block.setdefault(sid.split("/")[0], []).append(sid)
+    src = native_source(rec, window, stride)
+    for ids in by_block.values():
+        for sid in ids[:n_sets]:
+            for mv in sets[sid]:
+                raw = json.loads((mv.path / "status.json").read_text())
+                header = raw.get("header", raw) if isinstance(raw, dict) else raw
+                if isinstance(header, dict):
+                    header = {k: v for k, v in header.items() if not isinstance(v, (list, dict))}
+                files = sorted((mv.path / "scene").glob("*.png"))
+                frames = IntPhysDev.frames(mv, frame_step)
+                row = {
+                    "set": sid,
+                    "movie": mv.path.name,
+                    "possible": mv.possible,
+                    "header": header,
+                    "status_keys": sorted(raw) if isinstance(raw, dict) else type(raw).__name__,
+                    "n_files": len(files),
+                    "first_files": [f.name for f in files[:3]],
+                    "last_file": files[-1].name if files else None,
+                }
+                for c in contexts:
+                    s = movie_surprise(rec, src, frames, c)
+                    rev = torch.cat([frames[:c], frames[c:].flip(0)])
+                    s_rev = movie_surprise(rec, src, rev, c)
+                    row[f"c{c}_surprise"] = [round(float(v), 4) for v in s]
+                    row[f"c{c}_surprise_target_reversed"] = [round(float(v), 4) for v in s_rev]
+                out.append(row)
+    return {"movies": out}
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--intphys-root", required=True, help="IntPhys dev folder (holds O1 O2 O3)")
@@ -504,6 +547,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--run-id", default=None)
     p.add_argument("--force", action="store_true")
+    p.add_argument(
+        "--diagnose",
+        type=int,
+        default=None,
+        metavar="N",
+        help="print the native scorer's per-movie diagnostics on N sets per block, then stop",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -523,6 +573,10 @@ def main(argv: list[str] | None = None) -> int:
     from pkw.encoders import build_encoder
 
     rec = VJEPARecipient.load(device=a.device)
+    if a.diagnose:
+        d = diagnose(rec, IntPhysDev(a.intphys_root), a.diagnose, a.frame_step, a.window, a.stride)
+        print(json.dumps(d, indent=1, default=str))
+        return 0
     g = (rec.grid, rec.grid)
     donors = {}
     for d in a.donors:

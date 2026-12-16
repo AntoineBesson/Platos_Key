@@ -11,6 +11,7 @@ from pkw.run.e3_intphys import (
     IntPhysDev,
     VJEPARecipient,
     accuracy_ci,
+    diagnose,
     pairwise_accuracy,
     retention,
     run,
@@ -137,3 +138,14 @@ def test_run_end_to_end(tmp_path):
     assert res["choices"]["context_frames"] == 4
     assert set(res["choices"]["pairing_val_residual"]) == {"fake/first", "fake/mean"}
     assert (tmp_path / "out" / "metrics.json").exists()
+
+
+def test_diagnose_reports_flags_and_reversed_targets(tmp_path):
+    _fake_intphys(tmp_path / "dev", n_sets=1)
+    d = diagnose(_tiny_vjepa(), IntPhysDev(tmp_path / "dev", blocks=("O1", "O2")), 1, 2, 8, 2, (4,))
+    rows = d["movies"]
+    assert len(rows) == 8  # 1 set x 4 movies x 2 blocks
+    assert [r["possible"] for r in rows[:4]] == [True, True, False, False]
+    assert rows[0]["header"] == {"is_possible": True}
+    assert rows[0]["first_files"][0] == "scene_000.png"
+    assert len(rows[0]["c4_surprise"]) == len(rows[0]["c4_surprise_target_reversed"]) > 0

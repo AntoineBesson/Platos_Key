@@ -58,9 +58,9 @@ PER_PLAN_JOB_S = 45  # per planning job: DINO-WM reloads its checkpoint and buil
 ROLLOUT_S_PER_MAP = 420  # e1_rollout: 200 windows, 16 candidates, H = 10; smoke: 2 maps in 20.5 min
 # including start-up (dinov3, P100), so ~7 min per map after DONOR_FACTOR
 CACHE_S_PER_FRAME = 0.03  # 5,000 frames in about 2.5 min per encoder on a P100 (S3 cache run)
-FIT_S = {"learned_linear": 120, "mlp": 240, "wm_linear": 2400}  # GPU; closed forms ~10 s
+FIT_S = {"learned_linear": 120, "mlp": 240, "wm_linear": 5400}  # GPU s
 # wm_linear: caching 2,400 windows x 3 frames for donor and DINOv2, then 2 x 20 epochs through the
-# predictor (a guess until measured)
+# predictor: 85 min for dinov3 on PushT on a P100 (job 1158565, 15 Dec 2026)
 
 
 def plan_episode_seconds(job: dict) -> tuple[float, float]:

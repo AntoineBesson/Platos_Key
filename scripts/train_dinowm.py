@@ -32,7 +32,9 @@ class _Limited:
 
 def main() -> None:
     d = setup(hub=True)
-    sys.argv = [str(d / "train.py"), *sys.argv[1:]]
+    # train.py is imported, not run as __main__, so Hydra would look for its relative
+    # config_path="conf" as a Python module. Point it at the folder explicitly.
+    sys.argv = [str(d / "train.py"), "--config-path", str(d / "conf"), *sys.argv[1:]]
     import train
 
     n = int(os.environ.get("PKW_MAX_BATCHES", "0"))
