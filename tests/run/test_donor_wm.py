@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pickle
 
+import pytest
 import torch
 
 from pkw.run.donor_wm import DonorEncoder, own_wm_model
@@ -90,7 +91,7 @@ def test_donor_module_stays_out_of_checkpoint(monkeypatch, tmp_path):
 
 
 def test_num_workers_override(tmp_path):
-    from omegaconf import OmegaConf
+    OmegaConf = pytest.importorskip("omegaconf").OmegaConf
 
     from pkw.run.common import TASKS
     from pkw.run.donor_wm import train_overrides
