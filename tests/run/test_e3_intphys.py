@@ -11,6 +11,7 @@ from pkw.run.e3_intphys import (
     IntPhysDev,
     VJEPARecipient,
     accuracy_ci,
+    calibrate,
     diagnose,
     pairwise_accuracy,
     retention,
@@ -160,3 +161,13 @@ def test_surprise_targets_are_layer_normed():
     y = target_norm(x)
     assert torch.allclose(y.mean(-1), torch.zeros(2, 3, 4, 4), atol=1e-5)
     assert torch.allclose(y.var(-1, unbiased=False), torch.ones(2, 3, 4, 4), atol=1e-3)
+
+
+def test_calibrate_grid_rows(tmp_path):
+    _fake_intphys(tmp_path / "dev", n_sets=4)
+    grid = {"frame_step": (1, 2), "window": (8,), "context": (4, 8)}
+    d = calibrate(_tiny_vjepa(), IntPhysDev(tmp_path / "dev", blocks=("O1", "O2")), 2, 2, grid=grid)
+    keys = {(r["frame_step"], r["window"], r["context"], r["agg"], r["block"]) for r in d["rows"]}
+    # context 8 is not below the window, so only context 4; blocks O1, O2 and all
+    assert len(keys) == 2 * 1 * 1 * 2 * 3
+    assert all(r["n_sets"] == (4 if r["block"] == "all" else 2) for r in d["rows"])

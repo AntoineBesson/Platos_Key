@@ -544,6 +544,59 @@ def diagnose(
     return {"movies": out}
 
 
+CALIBRATION_GRID = {
+    "frame_step": (1, 2, 3),
+    "window": (16, 32),
+    "context": (4, 8, 16),
+}
+
+
+@torch.no_grad()
+def calibrate(rec, data: IntPhysDev, n_sets: int, stride: int, seed: int = 0, grid=None) -> dict:
+    """Native V-JEPA 2 pairwise accuracy on the first ``n_sets`` val-half sets of each block,
+    over a grid of frame step, window and context (frames) and both aggregations. Val half
+    only, so the test half stays untouched; the protocol for ``run`` is then picked here."""
+    grid = grid or CALIBRATION_GRID
+    sets = data.sets()
+    val_ids, _ = split_sets(list(sets), seed)
+    ids = []
+    for b in sorted({s.split("/")[0] for s in val_ids}):
+        ids += [s for s in val_ids if s.startswith(b + "/")][:n_sets]
+    rows = []
+    for step in grid["frame_step"]:
+        for window in grid["window"]:
+            ctxs = [c for c in grid["context"] if c < window and c % rec.tubelet == 0]
+            src = native_source(rec, window, stride)
+            per_ctx = {c: {} for c in ctxs}
+            for sid in ids:
+                for mv in sets[sid]:
+                    frames = IntPhysDev.frames(mv, step)
+                    if len(frames) < window:
+                        continue
+                    for c in ctxs:
+                        s = movie_surprise(rec, src, frames, c)
+                        per_ctx[c].setdefault(sid, []).append((mv.possible, s))
+            for c in ctxs:
+                for agg in ("max", "mean"):
+                    sc = aggregate(per_ctx[c], agg)
+                    for b in [None, *sorted({s.split("/")[0] for s in ids})]:
+                        sb = {k: v for k, v in sc.items() if b is None or k.startswith(b + "/")}
+                        acc = pairwise_accuracy(sb)
+                        if not len(acc):
+                            continue
+                        rows.append(
+                            {
+                                "frame_step": step,
+                                "window": window,
+                                "context": c,
+                                "agg": agg,
+                                "block": b or "all",
+                                **accuracy_ci(acc, seed=seed),
+                            }
+                        )
+    return {"rows": rows, "n_sets_per_block": n_sets, "stride": stride, "seed": seed}
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--intphys-root", required=True, help="IntPhys dev folder (holds O1 O2 O3)")
@@ -568,6 +621,13 @@ def main(argv: list[str] | None = None) -> int:
         metavar="N",
         help="print the native scorer's per-movie diagnostics on N sets per block, then stop",
     )
+    p.add_argument(
+        "--calibrate",
+        type=int,
+        default=None,
+        metavar="N",
+        help="native accuracy over CALIBRATION_GRID on N val-half sets per block, then stop",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -590,6 +650,20 @@ def main(argv: list[str] | None = None) -> int:
     if a.diagnose:
         d = diagnose(rec, IntPhysDev(a.intphys_root), a.diagnose, a.frame_step, a.window, a.stride)
         print(json.dumps(d, indent=1, default=str))
+        return 0
+    if a.calibrate:
+        d = calibrate(rec, IntPhysDev(a.intphys_root), a.calibrate, a.stride, a.seed)
+        for r in sorted(d["rows"], key=lambda r: (r["block"], -r["acc"])):
+            print(
+                f"{r['block']:4s} step {r['frame_step']} win {r['window']:2d} ctx {r['context']:2d}"
+                f" {r['agg']:4s} acc {r['acc']:.3f} [{r['lo']:.3f}, {r['hi']:.3f}]"
+            )
+        out = make_run_dir(
+            {"exp": "e3_intphys_calibrate", **vars(a), "git_sha": git_sha()},
+            run_id=f"calibrate_s{a.seed}_{time.strftime('%Y%m%d-%H%M%S')}",
+        )
+        write_metrics(out, d)
+        print(json.dumps({"out": str(out)}))
         return 0
     g = (rec.grid, rec.grid)
     donors = {}
