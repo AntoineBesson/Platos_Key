@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --partition=3090
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=4
+#SBATCH --cpus-per-task=8
 #SBATCH --mem=64G
 #SBATCH --time=36:00:00
 # Control (c): train DINO-WM's predictor on a donor's own tokens (pkw.run.donor_wm). TASK, DONOR,

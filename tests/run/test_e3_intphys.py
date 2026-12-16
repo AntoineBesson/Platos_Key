@@ -148,4 +148,15 @@ def test_diagnose_reports_flags_and_reversed_targets(tmp_path):
     assert [r["possible"] for r in rows[:4]] == [True, True, False, False]
     assert rows[0]["header"] == {"is_possible": True}
     assert rows[0]["first_files"][0] == "scene_000.png"
-    assert len(rows[0]["c4_surprise"]) == len(rows[0]["c4_surprise_target_reversed"]) > 0
+    n = len(rows[0]["c4_surprise"])
+    assert n > 0
+    assert len(rows[0]["c4_surprise_target_reversed"]) == len(rows[0]["c4_copy_last"]) == n
+
+
+def test_surprise_targets_are_layer_normed():
+    from pkw.run.e3_intphys import target_norm
+
+    x = torch.randn(2, 3, 4, 4, 8) * 5 + 2
+    y = target_norm(x)
+    assert torch.allclose(y.mean(-1), torch.zeros(2, 3, 4, 4), atol=1e-5)
+    assert torch.allclose(y.var(-1, unbiased=False), torch.ones(2, 3, 4, 4), atol=1e-3)

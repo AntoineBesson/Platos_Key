@@ -66,3 +66,37 @@ def test_train_overrides_compose_with_dino_wm_train_config(tmp_path, dinowm_setu
     assert cfg.frameskip == native.frameskip and cfg.num_hist == native.num_hist
     enc = hydra.utils.instantiate(cfg.encoder)
     assert isinstance(enc, DonorEncoder) and enc.emb_dim == 768 and enc.donor == "dinov3"
+
+
+def test_donor_module_stays_out_of_checkpoint(monkeypatch, tmp_path):
+    import io
+    import weakref
+
+    from pkw.run import controls
+
+    class ModDonor(torch.nn.Module, _Fake):
+        def __init__(self):
+            torch.nn.Module.__init__(self)
+            _Fake.__init__(self)
+            self.lin = torch.nn.Linear(2, 2)
+            self.ref = weakref.ref(self.lin)  # unpicklable, as in the HF donor (job 1159360)
+
+    monkeypatch.setattr(controls, "build_donor", lambda name, device=None, **k: ModDonor())
+    enc = DonorEncoder("dinov3", dim=8, patch=16)
+    enc(torch.zeros(1, 3, 224, 224))
+    assert isinstance(enc._enc, ModDonor)
+    assert list(enc.state_dict()) == ["_dummy"] and len(list(enc.parameters())) == 1
+    torch.save({"encoder": enc}, io.BytesIO())
+
+
+def test_num_workers_override(tmp_path):
+    from omegaconf import OmegaConf
+
+    from pkw.run.common import TASKS
+    from pkw.run.donor_wm import train_overrides
+
+    d = tmp_path / "outputs" / TASKS["pusht"][0]
+    d.mkdir(parents=True)
+    OmegaConf.save({"env": {"name": "pusht"}}, d / "hydra.yaml")
+    ov, _ = train_overrides("pusht", "dinov3", tmp_path, 1, None, num_workers=7)
+    assert "env.num_workers=7" in ov

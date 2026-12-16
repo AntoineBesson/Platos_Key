@@ -72,13 +72,17 @@ class DonorEncoder(nn.Module):
     def __getstate__(self):
         st = self.__dict__.copy()
         st["_enc"] = None
+        st["_modules"] = {k: v for k, v in st["_modules"].items() if k != "_enc"}
         return st
 
     def _encoder(self, device):
         if self._enc is None or str(getattr(self._enc, "device", device)) != str(device):
             from pkw.run.controls import build_donor
 
-            self._enc = build_donor(self.donor, device=device)
+            # Plain attribute, not a registered submodule: the donor's weights stay out of
+            # state_dict, the optimizer and the pickled checkpoint (job 1159360 failed on a
+            # weakref inside the HF donor when DINO-WM saved the whole module).
+            object.__setattr__(self, "_enc", build_donor(self.donor, device=device))
         return self._enc
 
     @torch.no_grad()
@@ -97,7 +101,14 @@ class DonorEncoder(nn.Module):
 DONOR_DIMS = {"dinov2": (384, 14), "dinov3": (768, 16), "siglip2": (768, 16), "dinov2_b": (768, 14)}
 
 
-def train_overrides(task: str, donor: str, ckpt_base, epochs: int, batch_size: int | None):
+def train_overrides(
+    task: str,
+    donor: str,
+    ckpt_base,
+    epochs: int,
+    batch_size: int | None,
+    num_workers: int | None = None,
+):
     """Hydra overrides for DINO-WM's train.py, copied from the native checkpoint's config."""
     from omegaconf import OmegaConf
 
@@ -123,6 +134,8 @@ def train_overrides(task: str, donor: str, ckpt_base, epochs: int, batch_size: i
     for k in COPY_KEYS:
         if k in native:
             ov.append(f"{k}={native[k]}")
+    if num_workers is not None:  # DINO-WM's default (16) oversubscribes a 4-8 CPU job
+        ov.append(f"env.num_workers={int(num_workers)}")
     if batch_size:
         ov.append(f"training.batch_size={int(batch_size)}")
     elif "training" in native:
@@ -140,13 +153,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--epochs", type=int, default=10)
     p.add_argument("--batch-size", type=int, default=None)
     p.add_argument(
+        "--num-workers",
+        type=int,
+        default=None,
+        help="data loader workers (default: SLURM_CPUS_PER_TASK - 1 under Slurm, else DINO-WM's)",
+    )
+    p.add_argument(
         "--max-batches",
         type=int,
         default=None,
         help="timing smoke: stop after this many training batches (PKW_MAX_BATCHES)",
     )
     a = p.parse_args(argv)
-    ov, out = train_overrides(a.task, a.donor, a.ckpt_base, a.epochs, a.batch_size)
+    nw = a.num_workers
+    if nw is None and os.environ.get("SLURM_CPUS_PER_TASK"):
+        nw = max(1, int(os.environ["SLURM_CPUS_PER_TASK"]) - 1)
+    ov, out = train_overrides(a.task, a.donor, a.ckpt_base, a.epochs, a.batch_size, nw)
     if a.cmd == "overrides":
         print("\n".join(ov))
         return 0

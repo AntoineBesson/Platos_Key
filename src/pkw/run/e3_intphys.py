@@ -257,7 +257,14 @@ def movie_surprise(rec: VJEPARecipient, source: TokenSource, frames: Tensor, con
     pred = torch.cat(
         [rec.predict(ctx[i : i + 4].to(rec.device), tgt.shape[1]) for i in range(0, len(ctx), 4)]
     )
-    return (pred - tgt.to(pred.device)).abs().mean(dim=(1, 2, 3, 4)).cpu()
+    return (pred - target_norm(tgt).to(pred.device)).abs().mean(dim=(1, 2, 3, 4)).cpu()
+
+
+def target_norm(tgt: Tensor) -> Tensor:
+    """V-JEPA 2's training target: the target encoder's tokens after a parameter-free layer norm
+    (``F.layer_norm(h, (h.size(-1),))`` in the official app/vjepa/train.py). The predictor is
+    trained to output these, not the encoder's affine-normed tokens."""
+    return torch.nn.functional.layer_norm(tgt.float(), (tgt.shape[-1],))
 
 
 def pairwise_accuracy(scores: dict[str, list[tuple[bool, float]]]) -> Tensor:
@@ -494,7 +501,8 @@ def diagnose(
     """Smoke check of the native scorer on the first ``n_sets`` sets of each block: per movie,
     its flag, the raw ``status.json`` header, frame files, and the native per-window surprise,
     next to the surprise when the target frames are reversed in time (a working predictor finds
-    the reversed future more surprising)."""
+    the reversed future more surprising) and when the last context tubelet is copied forward
+    (a working predictor beats that)."""
     out = []
     sets = data.sets()
     by_block: dict[str, list[str]] = {}
@@ -526,6 +534,12 @@ def diagnose(
                     s_rev = movie_surprise(rec, src, rev, c)
                     row[f"c{c}_surprise"] = [round(float(v), 4) for v in s]
                     row[f"c{c}_surprise_target_reversed"] = [round(float(v), 4) for v in s_rev]
+                    ctx, tgt = src(frames, c)  # baseline: repeat the last context tubelet
+                    copy = target_norm(ctx[:, -1:]).expand_as(tgt)
+                    row[f"c{c}_copy_last"] = [
+                        round(float(v), 4)
+                        for v in (copy - target_norm(tgt)).abs().mean((1, 2, 3, 4))
+                    ]
                 out.append(row)
     return {"movies": out}
 
