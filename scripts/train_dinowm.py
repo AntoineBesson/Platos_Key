@@ -30,12 +30,60 @@ class _Limited:
         return min(self.n, len(self.inner))
 
 
+def _weakref_path(obj, path="ckpt", seen=None, depth=0):
+    """Path to the first weakref inside ``obj`` (attributes, dicts, lists), or None."""
+    import weakref
+
+    seen = seen if seen is not None else set()
+    if id(obj) in seen or depth > 12:
+        return None
+    seen.add(id(obj))
+    if isinstance(obj, weakref.ReferenceType):
+        return path
+    if isinstance(obj, dict):
+        items = obj.items()
+    elif isinstance(obj, (list, tuple, set)):
+        items = enumerate(obj)
+    elif hasattr(obj, "__dict__") and not isinstance(obj, type):
+        items = vars(obj).items()
+    else:
+        return None
+    for k, v in items:
+        r = _weakref_path(v, f"{path}.{k}", seen, depth + 1)
+        if r:
+            return r
+    return None
+
+
+def _picklable_save(torch_save):
+    """torch.save that names the entry it cannot pickle; an optimizer that cannot be pickled
+    is saved as its state_dict (planning loads only the modules)."""
+    import pickle
+
+    def save(obj, f, *a, **k):
+        if isinstance(obj, dict):
+            obj = dict(obj)
+            for key, v in list(obj.items()):
+                try:
+                    pickle.dumps(v)
+                except Exception as e:  # noqa: BLE001
+                    where = _weakref_path(v, key)
+                    print(f"[pkw] checkpoint entry {key!r} not picklable ({e}); at {where}")
+                    if "optimizer" in key and hasattr(v, "state_dict"):
+                        obj[key] = {"state_dict": v.state_dict()}
+        return torch_save(obj, f, *a, **k)
+
+    return save
+
+
 def main() -> None:
     d = setup(hub=True)
     # train.py is imported, not run as __main__, so Hydra would look for its relative
     # config_path="conf" as a Python module. Point it at the folder explicitly.
     sys.argv = [str(d / "train.py"), "--config-path", str(d / "conf"), *sys.argv[1:]]
     import train
+
+    train.torch.save = _picklable_save(train.torch.save)
 
     n = int(os.environ.get("PKW_MAX_BATCHES", "0"))
     if n:
