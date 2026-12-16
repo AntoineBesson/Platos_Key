@@ -13,8 +13,10 @@ Protocol (after Garrido et al., arXiv 2502.11831; rule 4):
   shuffle into a val half and a test half, per block. Labels are read from each movie's
   ``status.json`` (any ``is_possible`` key); movies are folders with a ``scene/`` folder of
   frames (``IntPhysDev``).
-- Clips: frames every ``frame_step`` (3: 5 fps for IntPhys' 15 fps, near V-JEPA 2's pretraining
-  rate), resized to 256 px (V-JEPA 2's crop; 16 x 16 tokens per 2-frame tubelet). A window of
+- Clips: frames every ``frame_step`` (2: 7.5 fps for IntPhys' 15 fps; window 32 frames), chosen
+  by ``--calibrate`` on 10 val-half sets per block (16 Dec 2026: native 0.708 [0.592, 0.808]
+  with context 4 and max, against 0.571 for step 3, window 16), resized to 256 px (V-JEPA 2's
+  crop; 16 x 16 tokens per 2-frame tubelet). A window of
   ``window`` frames slides by ``stride`` frames; its first ``context`` frames are the context.
 - Surprise of a window: mean L1 distance between the predictor's output for the target tubelets
   and the target tokens. The context is encoded from the context frames only (no look-ahead);
@@ -383,8 +385,8 @@ def run(
     maps: list[str],
     data: IntPhysDev,
     out: Path,
-    frame_step: int = 3,
-    window: int = 16,
+    frame_step: int = 2,
+    window: int = 32,
     stride: int = 4,
     contexts=(4, 8),
     aggs=("max", "mean"),
@@ -606,8 +608,8 @@ def main(argv: list[str] | None = None) -> int:
         nargs="+",
         default=["procrustes", "ridge", "random_orthogonal", "shuffled_procrustes"],
     )
-    p.add_argument("--frame-step", type=int, default=3)
-    p.add_argument("--window", type=int, default=16)
+    p.add_argument("--frame-step", type=int, default=2)  # val calibration, 16 Dec 2026
+    p.add_argument("--window", type=int, default=32)
     p.add_argument("--stride", type=int, default=4)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--max-sets", type=int, default=None, help="smoke: sets per half")
