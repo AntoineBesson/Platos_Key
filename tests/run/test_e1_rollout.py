@@ -161,3 +161,37 @@ def test_rollout_summary_table(tiny_wm, fake_data, tmp_path):
     rows = summarize_rollout(tmp_path)
     assert [r["horizon"] for r in rows] == [1, 2, 3]
     assert rows[0]["mse_ratio"] == pytest.approx(1, abs=1e-3) and rows[0]["n_windows"] == 2
+
+
+def test_mapped_targets_and_full_cost_ranking(tiny_wm, fake_data, tmp_path):
+    """Known answers: identity swap -> mapped-target ratio 1 and identical full/proprio
+    rankings; the mapped target is the swapped encoder's output on the true future."""
+    wm, base, d = tiny_wm
+    job = {
+        "num_hist": 3,
+        "frameskip": 5,
+        "horizon": 3,
+        "n_windows": 4,
+        "seed": 0,
+        "n_candidates": 5,
+        "task": "pusht",
+    }
+    good = run(job, wm, _identity_swap(base, d), fake_data, tmp_path / "a", batch_size=2)
+    assert abs(good["mse_ratio_mapped_by_horizon"][0]["mse_ratio"] - 1) < 1e-3
+    for term in ("full", "proprio"):
+        assert good[f"ranking_{term}"]["spearman"] > 0.99
+
+    # A bad map: the mapped-target error is the prediction's error to f(E_s(future)).
+    enc = DINOv2Encoder(model=base, device="cpu")
+    sw = SwappedEncoder(enc, Noisy(d, 0.5), emb_dim=d)
+    b = build_batch(fake_data, [Window(0, 20), Window(2, 30)], 3, 5, 3)
+    r = compare_batch(wm, sw, b, n_candidates=1)
+    with torch.no_grad():
+        flat = rearrange(b["visual_future"], "b t ... -> (b t) ...")
+        tm = rearrange(sw(flat), "(b t) p d -> b t p d", b=2)
+    assert torch.allclose(r["target_mapped"], tm)
+    assert not torch.allclose(r["target_mapped"], r["target"])
+    # the proprio goal is the same on both sides, so proprio costs differ only via the start
+    b = build_batch(fake_data, [Window(0, 20)], 3, 5, 3)
+    r = compare_batch(wm, _identity_swap(base, d), b, n_candidates=4)
+    assert torch.allclose(r["cost_full_native"], r["cost_native"] + r["cost_proprio_native"])

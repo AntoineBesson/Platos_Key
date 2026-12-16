@@ -90,20 +90,40 @@ def _cache_and_fit(a, triples) -> None:
     """Cache what ``triples`` (donor, layer, map) need, then fit and save their maps."""
     if not triples:
         return
-    pairs = sorted({(d, L) for d, L, _ in triples})
+    from pkw.run.controls import cache_pairs
+
+    pairs = cache_pairs(a.task, triples)
     donors = sorted({d for d, _ in pairs})
-    for split, encs in missing_caches(a.task, donors, [], pairs=pairs).items():
+    created = []  # donor caches this prep writes: removed once their maps are fitted
+    for split, encs in (missing_caches(a.task, donors, [], pairs=pairs) if pairs else {}).items():
         for enc, layers in encs.items():
+            if enc != RECIPIENT:
+                created += [(enc, L, split) for L in layers]
             cmd = cache_command(a.task, split, enc, layers, a.ckpt_base, a.data_dir, a.device)
             log.info("cache: %s", " ".join(cmd))
             if not a.dry_run:
                 subprocess.run(cmd, check=True)
     if a.dry_run:
         return
-    from pkw.run.maps import get_map
+    from pkw.run.maps import get_map, map_path
 
     for donor, L, m in triples:
         if m == "identity":
+            continue
+        if m == "wm_linear":  # trained through the world model (needs the checkpoint)
+            if not map_path(a.task, donor, L, m).exists():
+                from pkw.run.wm_map import fit_and_save
+
+                _, meta, path = fit_and_save(
+                    a.task, donor, L, a.ckpt_base, a.data_dir, device=a.device
+                )
+                log.info(
+                    "%s: val loss %.4g -> %.4g", path, meta["val_loss_init"], meta["val_loss_best"]
+                )
+            continue
+        if "@" in m:  # cross-domain: fitted by pkw.run.xdomain before the sweep; check only
+            if not map_path(a.task, donor, L, m).exists():
+                raise FileNotFoundError(f"{m} for {donor} on {a.task}: run pkw.run.xdomain first")
             continue
         _, meta = get_map(
             a.task,
@@ -123,6 +143,15 @@ def _cache_and_fit(a, triples) -> None:
             g["retrieval_top1"],
             g["retrieval_gallery"],
         )
+    if getattr(a, "keep_caches", False):
+        return
+    from pkw.run.maps import cache_file
+
+    for enc, L, split in created:  # home quota: keep only the recipient's caches
+        f = cache_file(enc, L, a.task, split)
+        if f.exists():
+            log.info("removing %s (%d MB): its maps are fitted", f, f.stat().st_size >> 20)
+            f.unlink()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -141,6 +170,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--data-dir", required=True)
     p.add_argument("--device", default="cuda")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument(
+        "--keep-caches",
+        action="store_true",
+        help="keep the donor caches this prep writes (default: removed once the maps are fitted)",
+    )
     a = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
 
@@ -150,11 +184,16 @@ def main(argv: list[str] | None = None) -> int:
         else [(d, L, m) for d in a.donors for L in a.layers for m in a.maps]
     )
     from pkw.run.common import parse_canvas_donor
+    from pkw.run.controls import with_references
     from pkw.run.maps import cache_file, map_path
+
+    triples = with_references(triples)
 
     # CanViT canvases after t glimpses (E2 per-t maps) are big (1,024 dims) and only feed their
     # map: cache, fit and delete them one donor at a time, so the home quota holds one at most.
-    canvas = sorted({d for d, _, _ in triples if parse_canvas_donor(d)})
+    from pkw.run.e2_closed import parse_acc_donor
+
+    canvas = sorted({d for d, _, _ in triples if parse_canvas_donor(d) or parse_acc_donor(d)})
     rest = [t for t in triples if t[0] not in canvas]
     _cache_and_fit(a, rest)
     for d in canvas:

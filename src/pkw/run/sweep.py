@@ -44,13 +44,23 @@ MPC_MAX_ROUNDS = 5
 # Per-episode slowdown of a swapped encoder vs native. dinov3 measured in the E1 smoke
 # (1 Dec 2026, P100, PushT CEM: 276 s vs 196 s native); siglip2 and canvit (ViT-B) assumed equal;
 # vjepa2 (ViT-L, 2-frame clip) scaled up as a guess until measured.
-DONOR_FACTOR = {"dinov2": 1.0, "dinov3": 1.41, "siglip2": 1.41, "vjepa2": 1.8, "canvit": 1.45}
+DONOR_FACTOR = {
+    "dinov2": 1.0,
+    "dinov3": 1.41,
+    "siglip2": 1.41,
+    "vjepa2": 1.8,
+    "canvit": 1.45,
+    "dinov2_b": 1.3,  # ViT-B at 196 px, guess between dinov2 and dinov3
+    "dinov2_lr128": 1.0,
+}
 STARTUP_S = 180  # per array task: env sync, donor weights, first CUDA kernels
 PER_PLAN_JOB_S = 45  # per planning job: DINO-WM reloads its checkpoint and builds the envs
 ROLLOUT_S_PER_MAP = 420  # e1_rollout: 200 windows, 16 candidates, H = 10; smoke: 2 maps in 20.5 min
 # including start-up (dinov3, P100), so ~7 min per map after DONOR_FACTOR
 CACHE_S_PER_FRAME = 0.03  # 5,000 frames in about 2.5 min per encoder on a P100 (S3 cache run)
-FIT_S = {"learned_linear": 120, "mlp": 240}  # GPU training on ~1M tokens; closed forms ~10 s
+FIT_S = {"learned_linear": 120, "mlp": 240, "wm_linear": 5400}  # GPU s
+# wm_linear: caching 2,400 windows x 3 frames for donor and DINOv2, then 2 x 20 epochs through the
+# predictor: 85 min for dinov3 on PushT on a P100 (job 1158565, 15 Dec 2026)
 
 
 def plan_episode_seconds(job: dict) -> tuple[float, float]:
@@ -93,10 +103,14 @@ def task_seconds(group: list[dict]) -> tuple[float, float]:
 def _cache_factor(enc: str) -> float:
     """Encoding cost relative to DINOv2; a CanViT canvas after n glimpses runs n glimpses."""
     from pkw.run.common import parse_canvas_donor
+    from pkw.run.e2_closed import MAX_ROUNDS, parse_acc_donor
 
     parsed = parse_canvas_donor(enc)
     if parsed:
         return DONOR_FACTOR["canvit"] * parsed[1]
+    acc = parse_acc_donor(enc)
+    if acc:  # on average (R + 1) / 2 rounds of g glimpses, plus decoding R frames
+        return DONOR_FACTOR["canvit"] * acc[1] * (MAX_ROUNDS + 1) / 2 + 1.0
     return DONOR_FACTOR.get(enc, 1.05)
 
 
@@ -120,7 +134,7 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
             j["task"],
             {"task": j["task"], "donors": set(), "layers": set(), "maps": set(), "triples": set()},
         )
-        if j.get("map") != "identity":
+        if j.get("map") not in ("identity", "own_wm"):
             donor = j["donor"]
             if j.get("exp") == "e2_glimpse":
                 from pkw.run.e2_glimpse import map_donor
@@ -130,14 +144,22 @@ def preps_for(jobs: list[dict], cache_root: Path | None = None) -> list[dict]:
             p["layers"].add(int(j.get("layer", -1)))
             p["maps"].add(j["map"])
             p["triples"].add((donor, int(j.get("layer", -1)), j["map"]))
+    from pkw.run.controls import with_references
+
     out = []
     for t, p in sorted(by_task.items()):
         if not p["donors"]:
             continue
+        p["triples"] = set(with_references(sorted(p["triples"])))
+        p["donors"] |= {d for d, _, _ in p["triples"]}
         p = {k: sorted(v) if isinstance(v, set) else v for k, v in p.items()}
         kw = {"root": cache_root} if cache_root else {}
-        pairs = sorted({(d, L) for d, L, _ in p["triples"]})
-        p["missing"] = missing_caches(t, p["donors"], p["layers"], pairs=pairs, **kw)
+        from pkw.run.controls import cache_pairs
+
+        pairs = cache_pairs(t, p["triples"])
+        p["missing"] = (
+            missing_caches(t, p["donors"], p["layers"], pairs=pairs, **kw) if pairs else {}
+        )
         out.append(p)
     return out
 
@@ -181,6 +203,7 @@ def job_argv(job: dict) -> list[str]:
             str(job["n_candidates"]),
             "--seed",
             str(job["seed"]),
+            *(["--metrics", job["metrics"]] if job.get("metrics") else []),
         ]
     if job["exp"] == "e2_glimpse":
         return [
@@ -203,6 +226,8 @@ def job_argv(job: dict) -> list[str]:
             str(job.get("glimpse_seed", 0)),
             "--map-fit",
             job.get("map_fit", "t1"),
+            "--mode",
+            job.get("mode", "fresh"),
         ]
     raise KeyError(job["exp"])
 
@@ -230,6 +255,22 @@ def _canonical(jobs: list[dict]) -> list[dict]:
 
     out, seen = [], set()
     for j in jobs:
+        if j.get("exp") == "e2_glimpse":
+            from pkw.run.e2_glimpse import glimpse_job
+
+            # Validates the job (e.g. an unset closed-loop map) before anything is submitted.
+            glimpse_job(
+                j["task"],
+                j["order"],
+                j["n_glimpses"],
+                j["map"],
+                j["planner"],
+                j["seed"],
+                j["n_evals"],
+                j.get("glimpse_seed", 0),
+                mode=j.get("mode", "fresh"),
+                map_fit=j.get("map_fit", "t1"),
+            )
         if (
             j.get("exp") == "e2_glimpse"
             and j.get("map_fit") == "per_t"
@@ -253,7 +294,12 @@ def build(
     jobs = _canonical(expand_jobs(cfg, phases))
     done = completed(cfg["exp"], results)
     todo = [j for j in jobs if j["key"] not in done]
-    groups = group_jobs(todo, cfg.get("group_by"))
+    # A phase may group more finely than the experiment (long MPC jobs: one seed per task).
+    by_phase: dict[str, list[dict]] = defaultdict(list)
+    for j in todo:
+        by_phase[j.get("phase")].append(j)
+    gb = {ph["name"]: ph.get("group_by", cfg.get("group_by")) for ph in cfg["phases"]}
+    groups = [g for ph, js in by_phase.items() for g in group_jobs(js, gb.get(ph))]
     tasks = [{"jobs": g, "seconds": task_seconds(g)} for g in groups]
     preps = preps_for(todo, cache_root)
     for p in preps:

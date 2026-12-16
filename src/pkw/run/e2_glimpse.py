@@ -13,10 +13,11 @@ re-observation) gets a new canvas from ``n_glimpses`` glimpses. ``metrics.json``
 ``pixels_seen`` (resolution-weighted, S4) and ``coverage`` (plain area) over those encodes, the
 x axes of the success vs pixels curve.
 
-Not wired yet: the closed-loop ``incremental`` variant (canvas kept across MPC rounds). S4's
-incremental encoder keeps one canvas per batch row, while DINO-WM's MPC encodes history, goals
-and the 300 CEM copies in batches of different sizes, so it needs a hook in the MPC loop that
-feeds only each env's newest observation (docs/STATUS.md, S5 next).
+Mode ``incremental`` (closed loop, ``--planner mpc_cem``): the canvas of each env is kept across
+MPC rounds and gets ``n_glimpses`` more glimpses of the current observation per round; the goal
+gets a fresh canvas of ``n_glimpses`` glimpses (``pkw.run.e2_closed``). ``--map-fit`` is then
+``per_t`` (the open-loop map at ``n_glimpses``) or ``accumulated`` (fitted on closed-loop-like
+canvases of fit-split trajectories), chosen on the planning-val seeds.
 """
 
 from __future__ import annotations
@@ -86,10 +87,19 @@ def glimpse_job(
     CanViT donor); "per_t" uses a map fitted on canvases after the same number of glimpses."""
     if order not in ORDERS:
         raise ValueError(f"order must be one of {ORDERS}")
-    if mode != "fresh":
-        raise NotImplementedError("only the fresh-canvas mode is wired (see module docstring)")
-    if map_fit not in ("t1", "per_t"):
-        raise ValueError("map_fit must be t1 or per_t")
+    if mode not in ("fresh", "incremental"):
+        raise ValueError("mode must be fresh or incremental")
+    if mode == "incremental" and planner != "mpc_cem":
+        raise ValueError("the closed-loop (incremental) canvas needs --planner mpc_cem")
+    if map_fit == "from_closed_val":
+        raise ValueError(
+            "set map_fit in configs/exp/e2_glimpse.yaml (phase closed) to the map chosen on "
+            "planning val (phase closed_val) before running the closed-loop evaluation"
+        )
+    if map_fit not in ("t1", "per_t", "accumulated"):
+        raise ValueError("map_fit must be t1, per_t or accumulated")
+    if map_fit == "accumulated" and mode != "incremental":
+        raise ValueError("the accumulated map is for the closed loop only")
     job = {
         "exp": "e2_glimpse",
         "task": task,
@@ -110,6 +120,8 @@ def glimpse_job(
 
     if map_fit == "per_t" and canvas_donor(order, n_glimpses) != "canvit":
         job["map_fit"] = "per_t"
+    if map_fit == "accumulated":
+        job["map_fit"] = "accumulated"
     job["key"] = job_key(job)
     return job
 
@@ -120,6 +132,10 @@ def map_donor(job: dict) -> str:
 
     if job.get("map_fit") == "per_t":
         return canvas_donor(job["order"], job["n_glimpses"])
+    if job.get("map_fit") == "accumulated":
+        from pkw.run.e2_closed import acc_donor
+
+        return acc_donor(job["order"], job["n_glimpses"])
     return "canvit"
 
 
@@ -129,13 +145,26 @@ def run(
     from pkw.run.common import write_metrics
     from pkw.wm.adapter import SwappedEncoder
 
-    rec = PixelsRecorder(glimpse_encoder)
-    sw = SwappedEncoder(rec, latent_map, layer=-1)
-    m = plan_run(job, ckpt_base, out, encoder=sw, run_plan=run_plan, map_meta=map_meta)
+    if job.get("mode") == "incremental":
+        from pkw.run.e2_closed import closed_loop_hook
+        from pkw.wm.dinowm import setup
+
+        setup(hub=False)  # makes DINO-WM's planning package importable for the hook
+        sw = SwappedEncoder(glimpse_encoder, latent_map, layer=-1)
+        with closed_loop_hook(glimpse_encoder):
+            m = plan_run(job, ckpt_base, out, encoder=sw, run_plan=run_plan, map_meta=map_meta)
+        summ = glimpse_encoder.summary()
+        last = summ["rounds"][-1] if summ["rounds"] else {}
+        summ["pixels_seen"], summ["coverage"] = last.get("pixels_seen"), last.get("coverage")
+    else:
+        rec = PixelsRecorder(glimpse_encoder)
+        sw = SwappedEncoder(rec, latent_map, layer=-1)
+        m = plan_run(job, ckpt_base, out, encoder=sw, run_plan=run_plan, map_meta=map_meta)
+        summ = rec.summary()
     m.update({k: job[k] for k in ("order", "n_glimpses", "glimpse_seed", "mode")})
     if "map_fit" in job:  # per-t map; the summary keeps it apart from the t1-map runs
         m["map_fit"] = job["map_fit"]
-    m.update(rec.summary())
+    m.update(summ)
     write_metrics(out, m)
     return m
 
@@ -149,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--planner", choices=["cem", "mpc_cem"], default="cem")
     p.add_argument("--seed", type=int, default=99)
     p.add_argument("--glimpse-seed", type=int, default=0)
-    p.add_argument("--map-fit", choices=["t1", "per_t"], default="t1")
+    p.add_argument("--map-fit", choices=["t1", "per_t", "accumulated"], default="t1")
+    p.add_argument("--mode", choices=["fresh", "incremental"], default="fresh")
     p.add_argument("--n-evals", type=int, default=5)
     p.add_argument("--ckpt-base", required=True)
     p.add_argument("--data-dir", required=True)
@@ -171,11 +201,24 @@ def main(argv: list[str] | None = None) -> int:
         a.seed,
         a.n_evals,
         a.glimpse_seed,
+        mode=a.mode,
         map_fit=a.map_fit,
     )
     guard_test_once(job, force=a.force)
     m, meta = get_map(a.task, map_donor(job), -1, a.map)
     enc = build_canvas_encoder(a.order, a.n_glimpses, seed=a.glimpse_seed, device=a.device)
+    if a.mode == "incremental":
+        from pkw.run.e2_closed import ClosedLoopCanvas
+
+        inc = build_canvas_encoder(
+            a.order,
+            a.n_glimpses,
+            seed=a.glimpse_seed,
+            device=a.device,
+            incremental=True,
+            encoder=enc.canvas.encoder,  # one CanViT model for both canvases
+        )
+        enc = ClosedLoopCanvas(inc, enc)
     out = make_run_dir({**job, "map_meta": meta}, run_id=a.run_id)
     res = run(job, a.ckpt_base, out, enc, m, map_meta=meta)
     print(

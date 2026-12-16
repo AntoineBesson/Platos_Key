@@ -27,3 +27,9 @@ phases:
       donor: [dinov3, siglip2]
       layer: [6, 8, 10]
       map: [procrustes, ridge]
+  - name: mapped_targets         # control (g), 15 Dec 2026: rho tilde against f(E_s(o_k)) and the
+    overrides: {metrics: v2, seed: 1}   # ranking under the full and proprio-only cost; seed 1
+    grid:                        # draws new windows, so this is also the second rollout seed
+      task: [pusht, wall]
+      donor: [dinov3, siglip2]
+      map: [procrustes, ridge, mlp, random_orthogonal, shuffled_procrustes]
