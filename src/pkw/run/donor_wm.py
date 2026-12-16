@@ -164,6 +164,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="timing smoke: stop after this many training batches (PKW_MAX_BATCHES)",
     )
+    p.add_argument(
+        "--batches-per-epoch",
+        type=int,
+        default=None,
+        help="training budget: stop each epoch after this many batches (PKW_BATCHES_PER_EPOCH)",
+    )
     a = p.parse_args(argv)
     nw = a.num_workers
     if nw is None and os.environ.get("SLURM_CPUS_PER_TASK"):
@@ -180,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
     }
     if a.max_batches:
         env["PKW_MAX_BATCHES"] = str(a.max_batches)
+    if a.batches_per_epoch:
+        env["PKW_BATCHES_PER_EPOCH"] = str(a.batches_per_epoch)
     cmd = [sys.executable, str(REPO / "scripts" / "train_dinowm.py"), *ov]
     print(" ".join(cmd), flush=True)
     return subprocess.call(cmd, env=env)

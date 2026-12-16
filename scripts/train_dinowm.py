@@ -6,6 +6,9 @@ The pkw shims of ``pkw.wm.dinowm.setup`` are installed first (PointMaze stubs, c
 attention). ``PKW_MAX_BATCHES=N`` is a timing smoke: each epoch's training and validation loops
 stop after N batches, the seconds per training batch and the batches per epoch are written to
 ``timing.json`` in the run folder, and the process stops after one epoch.
+``PKW_BATCHES_PER_EPOCH=N`` is a training budget: each epoch trains on N batches (validation on
+N // 20), so ``epochs x N`` batches in all; a rerun with more epochs resumes from
+``model_latest.pth`` and adds N batches per extra epoch.
 """
 
 from __future__ import annotations
@@ -84,6 +87,28 @@ def main() -> None:
     import train
 
     train.torch.save = _picklable_save(train.torch.save)
+
+    bpe = int(os.environ.get("PKW_BATCHES_PER_EPOCH", "0"))
+    if bpe:  # training budget: every epoch stops after bpe batches (a fresh shuffle each epoch)
+        orig_train_b, orig_val_b = train.Trainer.train, train.Trainer.val
+
+        def budget_train(self):
+            dl = self.dataloaders["train"]
+            self.dataloaders["train"] = _Limited(dl, bpe)
+            try:
+                orig_train_b(self)
+            finally:
+                self.dataloaders["train"] = dl
+
+        def budget_val(self):
+            dl = self.dataloaders["valid"]
+            self.dataloaders["valid"] = _Limited(dl, max(1, min(len(dl), bpe // 20)))
+            try:
+                orig_val_b(self)
+            finally:
+                self.dataloaders["valid"] = dl
+
+        train.Trainer.train, train.Trainer.val = budget_train, budget_val
 
     n = int(os.environ.get("PKW_MAX_BATCHES", "0"))
     if n:

@@ -97,3 +97,15 @@ phases:
       donor: [dinov3, siglip2]
       map: [wm_linear]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: own_wm_ref             # control (c), 16 Dec 2026: DINO-WM retrained on the recipient's
+    grid:                        # own tokens with the donor runs' budget (donor_wm.sh DONOR=dinov2
+      task: [pusht]              # BATCH=16 EPOCHS=1 BPE=61929, half an epoch); plan it first,
+      donor: [dinov2]            # then decide the DINOv3 run
+      map: [own_wm]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: own_wm_donor           # the same budget on DINOv3's own tokens (needs a go)
+    grid:
+      task: [pusht]
+      donor: [dinov3]
+      map: [own_wm]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
