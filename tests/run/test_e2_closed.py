@@ -106,6 +106,7 @@ class _Pre:
 
 def test_hook_feeds_every_mpc_round_to_the_canvas(dinowm_setup):
     """The real MPCPlanner loop from the submodule, with stand-in CEM, env and evaluator."""
+    pytest.importorskip("hydra", reason="planning.mpc imports hydra (wm extra)")
     import planning.mpc as mpc
 
     from pkw.run.e2_closed import closed_loop_hook

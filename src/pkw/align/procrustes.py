@@ -30,6 +30,12 @@ class ProcrustesScale(AffineMap):
     the anisotropic spectra of real ViT features). All three scales are logged in `diag`; report
     scale_hazy / scale_projected per donor. The norm-matched scale is not MSE-optimal under
     noise: scale_lstsq is smaller.
+
+    R is the orthogonal-Procrustes (thin SVD) solution. It minimises ||X~ R - Y~|| over
+    semi-orthogonal R when d_s <= d_t, where ||X~ R|| does not depend on R. When d_s > d_t and
+    X~ is anisotropic, ||X~ R|| does depend on R and the best semi-orthogonal map (a Stiefel
+    problem with no closed form) can do much better (audit RSN-01; test_align has a 2 -> 1
+    example where it is exact and this R leaves a residual of about 0.74).
     """
 
     name = "procrustes"

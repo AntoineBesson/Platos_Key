@@ -108,8 +108,16 @@ def build_donor(name: str, device=None, dtype=torch.float32, **kw):
     parsed = parse_canvas_donor(name)
     if parsed is not None:
         from pkw.active import build_canvas_encoder
+        from pkw.run.common import canvas_viewpoints
 
-        enc = build_canvas_encoder(parsed[0], parsed[1], seed=0, device=device, dtype=dtype)
+        enc = build_canvas_encoder(
+            parsed[0],
+            parsed[1],
+            seed=0,
+            device=device,
+            dtype=dtype,
+            viewpoints=canvas_viewpoints(name),
+        )
         enc.model_id = name  # the canvas shares CanViT's id; keep its cache apart
         return enc
     return build_encoder(name, device=device, dtype=dtype, **kw)

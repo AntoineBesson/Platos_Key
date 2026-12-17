@@ -9,11 +9,16 @@ from torch import Tensor
 
 
 def rankdata(x: Tensor) -> Tensor:
-    """Average ranks (1-based) along the last dim; ties share their mean rank. O(K^2)."""
+    """Average ranks (1-based) along the last dim; ties share their mean rank. O(K^2).
+
+    A row with any NaN gets NaN ranks (audit BUG-06: a NaN used to rank 0.5, ahead of the
+    minimum), so ``spearman`` is NaN for it and ``nanmean`` skips it."""
     x = torch.as_tensor(x, dtype=torch.float64)
     less = (x[..., None, :] < x[..., :, None]).sum(-1)
     equal = (x[..., None, :] == x[..., :, None]).sum(-1)
-    return less + (equal + 1) / 2
+    r = less + (equal + 1) / 2
+    bad = torch.isnan(x).any(-1, keepdim=True)
+    return torch.where(bad, torch.nan, r)
 
 
 def _pearson_last(a: Tensor, b: Tensor) -> Tensor:
@@ -43,8 +48,8 @@ def kendall_tau(a: Tensor, b: Tensor) -> float | Tensor:
 
 def bootstrap_ci(values, n_boot: int = 10_000, ci: float = 0.95, seed: int = 0) -> dict:
     """Percentile bootstrap of the mean over items (episodes). Returns mean, lo, hi, n."""
-    v = torch.as_tensor(values, dtype=torch.float64).reshape(-1)
-    v = v[~torch.isnan(v)]
+    v = torch.as_tensor(values, dtype=torch.float64).reshape(-1).cpu()
+    v = v[torch.isfinite(v)]  # NaN and inf (e.g. a ratio over a zero error) are dropped
     n = v.numel()
     if n == 0:
         return {"mean": math.nan, "lo": math.nan, "hi": math.nan, "n": 0}
@@ -53,6 +58,29 @@ def bootstrap_ci(values, n_boot: int = 10_000, ci: float = 0.95, seed: int = 0) 
     q = torch.tensor([(1 - ci) / 2, (1 + ci) / 2], dtype=torch.float64)
     lo, hi = torch.quantile(means, q).tolist()
     return {"mean": float(v.mean()), "lo": lo, "hi": hi, "n": n}
+
+
+def ratio_of_means_ci(num, den, n_boot: int = 10_000, ci: float = 0.95, seed: int = 0) -> dict:
+    """mean(num) / mean(den) over paired items, with a paired percentile bootstrap.
+
+    The robust alternative to the mean of per-item ratios, which small denominators skew
+    (audit RSN-04)."""
+    a = torch.as_tensor(num, dtype=torch.float64).reshape(-1).cpu()
+    b = torch.as_tensor(den, dtype=torch.float64).reshape(-1).cpu()
+    if a.shape != b.shape:
+        raise ValueError("num and den must be paired")
+    ok = torch.isfinite(a) & torch.isfinite(b)
+    a, b = a[ok], b[ok]
+    n = a.numel()
+    if n == 0 or float(b.mean()) == 0:
+        return {"mean": math.nan, "lo": math.nan, "hi": math.nan, "n": n}
+    g = torch.Generator().manual_seed(seed)
+    idx = torch.randint(n, (n_boot, n), generator=g)
+    r = a[idx].mean(1) / b[idx].mean(1)
+    r = r[torch.isfinite(r)]
+    q = torch.tensor([(1 - ci) / 2, (1 + ci) / 2], dtype=torch.float64)
+    lo, hi = torch.quantile(r, q).tolist()
+    return {"mean": float(a.mean() / b.mean()), "lo": lo, "hi": hi, "n": n}
 
 
 def retention(swapped: float, native: float) -> float:

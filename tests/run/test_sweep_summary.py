@@ -278,3 +278,11 @@ def test_e2_summary_separates_t1_map_and_per_t_runs_from_config(tmp_path):
     rows = summarize_plan("e2_glimpse", tmp_path, e0_root=tmp_path / "e0", group_fields=fields)
     by = {r["map_fit"]: r["n_successes"] for r in rows}
     assert by == {None: 0, "per_t": 4}
+
+
+def test_paired_retention_point_uses_the_shared_native_seeds():
+    """BUG-07: a 4-seed floor against a 10-seed native: point and interval over the same seeds."""
+    nat = {s: (5, 5) if s < 4 else (0, 5) for s in range(10)}  # shared seeds all succeed
+    r = retention_ci({0: (2, 5), 1: (2, 5), 2: (2, 5), 3: (2, 5)}, nat, n_boot=500)
+    assert r["paired"] and abs(r["retention"] - 0.4) < 1e-12
+    assert r["lo"] <= r["retention"] <= r["hi"]

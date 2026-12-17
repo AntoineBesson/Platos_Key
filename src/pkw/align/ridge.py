@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 
 import torch
@@ -54,13 +55,17 @@ def select_ridge_alpha(
     """
     st = CrossStats.from_tensors(X, Y, chunk=chunk)
     evals, Q = torch.linalg.eigh(st.gram_x())
+    evals = evals.clamp_min(0)  # tiny negative round-off on rank-deficient X (audit BUG-10)
     QtC = Q.T @ st.cross()
     vst = CrossStats.from_tensors(X_val, Y_val, chunk=chunk)  # val Grams give residuals exactly
     scores = {}
     for a in alphas:
         W = Q @ (QtC / (evals + a * st.n)[:, None])
         scores[float(a)] = _val_residual(W, st, vst)
-    best = min(scores, key=scores.get)
+    finite = {a: v for a, v in scores.items() if math.isfinite(v)}
+    if not finite:
+        raise ValueError(f"every ridge alpha gave a non-finite val residual: {scores}")
+    best = min(finite, key=finite.get)
     m = Ridge(alpha=best).fit_stats(st)
     m.diag["val_residual"] = scores
     return m, scores
