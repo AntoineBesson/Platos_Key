@@ -51,7 +51,8 @@ that cover more pixels plan worse than one full view. Two conditions apply. The 
 refitted for each number of glimpses, because the canvas distribution moves; and with one map
 per $t$ fitted on the task, the test says that a frozen world model can use a canvas, not that a
 canvas can stand in for full views without in-domain data. Whether planning improves when the
-canvas is kept across replanning rounds, the closed-loop question, is still open.
+canvas is kept across replanning rounds, the closed-loop question, is still open
+(\cref{sec:future}).
 
 \subsection{Limitations}
 \label{sec:limitations}
@@ -77,4 +78,13 @@ canvas is kept across replanning rounds, the closed-loop question, is still open
   \item \textbf{Other limits.} Final donor layers for planning (middle layers in \pusht{} rollouts only); open-loop CEM as the main planner; one
     \canvit{} checkpoint read through its raw canvas; segmentation maps refitted on a different
     image distribution and resolution; E3 not run.
+\end{itemize}
+
+\subsection{Future work}
+\label{sec:future}
+
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Closed-loop glimpses.} E2 with the canvas kept across MPC replanning rounds
+    (\cref{sec:protocol:e2}). The runner exists but was not run, so whether a world model can
+    plan from glimpses that accumulate over an episode is untested.
 \end{itemize}

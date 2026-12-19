@@ -401,18 +401,8 @@ not met: the \pusht{} interval excludes $0.9$, the \wall{} interval does not. Th
 native view of control (e) in \cref{sec:protocol:controls} would tell how much of the gap is
 resolution and how much is the canvas and the map.
 
-\paragraph{Closed loop.} \todo{Not run. The closed-loop E2 runs (canvas kept across MPC rounds,
-\cref{sec:protocol:e2}) need a compute approval.}
-
-\begin{figure}[tbp]
-  \centering
-  \placeholder{4cm}{Closed-loop E2: \pusht{} and \wall{} MPC success against total glimpses taken
-    over the episode, canvas kept across replanning rounds, against the fresh-canvas open-loop
-    curve and native MPC (capped at 5 rounds); episode counts and intervals.}{\texttt{results/e2\_glimpse}
-    (cluster), closed-loop phase (not run)}
-  \caption{\textbf{Planning while glimpses accumulate.} \todo{not run.}}
-  \label{fig:glimpse-closed}
-\end{figure}
+\paragraph{Closed loop.} Not run; the closed-loop variant of \cref{sec:protocol:e2} is left to
+future work (\cref{sec:future}).
 
 \begin{figure}[tbp]
   \centering

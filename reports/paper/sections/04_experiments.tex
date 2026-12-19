@@ -203,17 +203,15 @@ the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=
 at $t=2$ and $1.0$ from $t=5$, so H4 (\cref{sec:protocol:hypotheses}) can be met only at
 $t\le2$, where the canvas is close to a single low-resolution view of the whole frame.
 
-\paragraph{Closed loop.} In the closed-loop variant the planner runs MPC (capped at $5$ rounds,
-as in E0), and the canvas is not rebuilt: at each replanning round, new glimpses of the current
-observation are added to the canvas kept from earlier rounds, one canvas per episode. An
-accumulated canvas holds glimpses of several frames, so it follows neither the fresh-canvas
-distribution nor the per-$t$ one. The map, the number of glimpses per round and the episode
-count are fixed in the run configuration before any evaluation episode is planned, and the map
-is chosen on the planning-val block between two candidates: the per-$t$ map at the total
-glimpse count, and a map refitted on accumulated canvases from fit-split trajectories
-\todo{record the choice and its val numbers}. The goal is encoded with a fresh canvas, so the
-two sides of \cref{eq:cost} see different canvas distributions unless one map is fitted on both;
-we use the same map on both sides and report this asymmetry.
+\paragraph{Closed loop (specified, not run).} In the closed-loop variant the planner would run
+MPC (capped at $5$ rounds, as in E0) without rebuilding the canvas: at each replanning round, new
+glimpses of the current observation are added to the canvas kept from earlier rounds, one canvas
+per episode. An accumulated canvas holds glimpses of several frames, so it follows neither the
+fresh-canvas distribution nor the per-$t$ one, and the map would be chosen on the planning-val
+block between the per-$t$ map at the total glimpse count and a map refitted on accumulated
+canvases from fit-split trajectories. The runner is written (\texttt{pkw.run.e2\_closed}, phases
+\texttt{closed\_val} and \texttt{closed}), but we did not run it (about $69$ P100 GPU hours); it
+is future work (\cref{sec:future}).
 
 \subsection{E3: intuitive physics}
 \label{sec:protocol:e3}
