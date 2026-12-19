@@ -285,9 +285,9 @@ def test_frame_shuffle_keeps_positional_signal_token_shuffle_does_not():
     assert pos_acc(token) < 0.3
 
 
-def test_procrustes_is_best_semi_orthogonal_for_anisotropic_wide_donor():
-    """d_s > d_t, anisotropic X: no exact recovery, but the fitted direction beats small
-    perturbations of itself and random R at the same scale rule."""
+def test_procrustes_beats_random_semi_orthogonal_for_anisotropic_wide_donor():
+    """d_s > d_t, anisotropic X: the thin-SVD fit beats random semi-orthogonal maps at the same
+    scale rule. It is NOT the best semi-orthogonal map there (audit RSN-01; see the next test)."""
     g = gen(25)
     d_s, d_t = 40, 16
     X = aniso_x(3000, d_s, g)
@@ -303,11 +303,21 @@ def test_procrustes_is_best_semi_orthogonal_for_anisotropic_wide_donor():
 
     base = best_res(m.R.double())
     for i in range(10):
-        Q, _ = torch.linalg.qr(
-            m.R.double() + 0.05 * torch.randn(d_s, d_t, generator=g, dtype=torch.float64)
-        )
-        assert best_res(Q) >= base - 1e-9
         assert best_res(random_semi_orthogonal(d_s, d_t, i)) > base
+
+
+def test_procrustes_is_not_stiefel_optimal_when_wide_and_anisotropic():
+    """Known answer (audit RSN-01): X ~ N(0, diag(100, 1)), Y = X R_true with R_true a unit
+    2 x 1 column. R_true is semi-orthogonal with zero residual; the thin-SVD fit is not."""
+    g = gen(27)
+    X = torch.randn(5000, 2, generator=g, dtype=torch.float64) * torch.tensor(
+        [10.0, 1.0], dtype=torch.float64
+    )
+    R_true = torch.tensor([[0.1], [0.99**0.5]], dtype=torch.float64)
+    Y = X @ R_true
+    m = ProcrustesScale().fit(X, Y)
+    res = float((m(X).double() - Y).norm() / (Y - Y.mean(0)).norm())
+    assert res > 0.5  # far from the zero a semi-orthogonal map can reach
 
 
 def test_random_orthogonal_is_norm_matched_for_wide_anisotropic_donor():

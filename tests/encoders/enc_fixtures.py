@@ -69,7 +69,7 @@ def tiny_siglip2():
     return SiglipVisionModel(cfg)
 
 
-def tiny_vjepa2():
+def tiny_vjepa2(crop_size: int = 224):
     from transformers import VJEPA2Config, VJEPA2Model
 
     torch.manual_seed(0)
@@ -80,7 +80,7 @@ def tiny_vjepa2():
         mlp_ratio=2.0,
         patch_size=16,
         tubelet_size=2,
-        crop_size=224,
+        crop_size=crop_size,
         frames_per_clip=2,
         pred_hidden_size=32,
         pred_num_hidden_layers=1,

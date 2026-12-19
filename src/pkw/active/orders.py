@@ -16,6 +16,12 @@ so that they keep going across MPC steps:
   1 - s on [0.05, 1], center uniform among crops that fit in the scene.
 - ``full_then_random`` (F-IID, extra): the full scene, then ``random``.
 
+Per-sample viewpoints (audit BUG-02, 17 Dec 2026): pass ``sample_seeds`` (one int per scene) and
+each scene draws its C2F tile order and random viewpoints from its own generator, so a scene's
+glimpses do not depend on the batch it is encoded in or on its slot. ``GlimpseCanvas`` derives the
+seeds from the frame pixels and the glimpse seed (``frame_seeds``). Without ``sample_seeds`` one
+generator serves the whole batch (the S5 behaviour, kept for old caches).
+
 When a quadtree order runs past its last level (``max_level``), it starts again at level 0, so a
 closed-loop canvas keeps receiving glimpses of new frames.
 """
@@ -81,8 +87,15 @@ def predictive_entropy(logits: Tensor) -> Tensor:
     return -(logp.exp() * logp).sum(dim=1)
 
 
-def random_viewpoints(batch: int, gen: torch.Generator, min_scale: float = MIN_SCALE):
-    """CanViT's pretraining viewpoint distribution, drawn from ``gen``: (centers, scales)."""
+def random_viewpoints(
+    batch: int, gen: torch.Generator | list[torch.Generator], min_scale: float = MIN_SCALE
+):
+    """CanViT's pretraining viewpoint distribution, drawn from ``gen``: (centers, scales).
+
+    ``gen`` may be a list of one generator per scene (batch-independent draws)."""
+    if isinstance(gen, list):
+        parts = [random_viewpoints(1, g, min_scale) for g in gen]
+        return torch.cat([c for c, _ in parts]), torch.cat([s for _, s in parts])
     half = torch.sqrt(torch.rand(batch, generator=gen) * (1 - min_scale) ** 2)
     centers = (torch.rand(batch, 2, generator=gen) * 2 - 1) * half.unsqueeze(1)
     return centers, 1 - half
@@ -104,6 +117,7 @@ class GlimpseOrder:
         max_level: int = 2,
         canvas_logits: CanvasLogits | None = None,
         grid: int | None = None,
+        sample_seeds: list[int] | None = None,
     ):
         if name not in ORDERS:
             raise ValueError(f"unknown glimpse order {name!r}; choose from {ORDERS}")
@@ -116,6 +130,13 @@ class GlimpseOrder:
         self.canvas_logits = canvas_logits
         self.grid = grid
         self.gen = torch.Generator().manual_seed(seed)
+        if sample_seeds is not None and len(sample_seeds) != batch:
+            raise ValueError(f"sample_seeds has {len(sample_seeds)} seeds for batch {batch}")
+        self.sample_gens = (
+            None
+            if sample_seeds is None
+            else [torch.Generator().manual_seed(int(s)) for s in sample_seeds]
+        )
         self.t = 0
         self._level = -1
         self._pos = 0
@@ -136,7 +157,12 @@ class GlimpseOrder:
             self._perm = (
                 torch.zeros(self.batch, 1, dtype=torch.long)
                 if n == 1
-                else torch.stack([torch.randperm(n, generator=self.gen) for _ in range(self.batch)])
+                else torch.stack(
+                    [
+                        torch.randperm(n, generator=g)
+                        for g in (self.sample_gens or [self.gen] * self.batch)
+                    ]
+                )
             )
         else:
             self._tiles = quadtree_level(level)
@@ -171,6 +197,6 @@ class GlimpseOrder:
         elif self.name == "full_then_random" and self.t == 0:
             out = torch.zeros(self.batch, 2), torch.ones(self.batch)
         else:
-            out = random_viewpoints(self.batch, self.gen)
+            out = random_viewpoints(self.batch, self.sample_gens or self.gen)
         self.t += 1
         return out

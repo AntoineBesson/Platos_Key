@@ -26,6 +26,7 @@ import torch
 import yaml
 
 from pkw.metrics import bootstrap_ci, spearman
+from pkw.metrics.stats import ratio_of_means_ci
 from pkw.run.common import RESULTS
 
 N_BOOT = 10_000
@@ -39,7 +40,8 @@ def _runs(root: Path) -> list[dict]:
         cfg_p = m.parent / "config.yaml"
         if cfg_p.exists():  # job fields metrics.json may lack (map_fit before 7 Dec)
             cfg = yaml.safe_load(cfg_p.read_text()) or {}
-            for f in ("map_fit", "key"):
+            # git_sha: audit BUG-12; viewpoints: E2 per-frame reruns (BUG-02) are in config only
+            for f in ("map_fit", "key", "git_sha", "viewpoints"):
                 if f in cfg and f not in d:
                     d[f] = cfg[f]
         d["run_id"] = m.parent.name
@@ -50,14 +52,18 @@ def _runs(root: Path) -> list[dict]:
 
 
 def native_by_seed(e0_root: Path) -> dict[tuple[str, str], dict[int, tuple[int, int]]]:
-    """{(task, planner): {seed: (successes, episodes)}} from E0 runs (newest per seed)."""
+    """{(task, planner): {seed: (successes, episodes)}} from E0 runs.
+
+    Per seed, the run with the most episodes wins, then the newest (audit BUG-11: a short debug
+    run on a seed used to replace the 5-episode baseline)."""
     out: dict = defaultdict(dict)
     best: dict = {}
     for m in Path(e0_root).glob("*/metrics.json"):
         d = json.loads(m.read_text())
         k = (d["task"], d["planner"], d["seed"])
-        if k not in best or m.stat().st_mtime > best[k]:
-            best[k] = m.stat().st_mtime
+        rank = (int(d["n_episodes"]), m.stat().st_mtime)
+        if k not in best or rank > best[k]:
+            best[k] = rank
             out[(d["task"], d["planner"])][int(d["seed"])] = (
                 int(d["n_successes"]),
                 int(d["n_episodes"]),
@@ -81,12 +87,15 @@ def retention_ci(
     """Retention = pooled swapped success / pooled native success, with a bootstrap interval.
 
     Paired (resample shared seeds jointly) when every swapped seed has a native run, else the
-    episodes of each side are resampled independently."""
-    s_tot = sum(s for s, _ in swap.values()) / max(1, sum(n for _, n in swap.values()))
-    n_tot = sum(s for s, _ in nat.values()) / max(1, sum(n for _, n in nat.values()))
-    point = s_tot / n_tot if n_tot > 0 else math.nan
+    episodes of each side are resampled independently. When paired, the point estimate uses the
+    native runs of the shared seeds only, the same estimand as the interval (audit BUG-07; it
+    used to divide by every native seed while the interval resampled the shared ones)."""
     g = torch.Generator().manual_seed(seed)
     shared = sorted(set(swap) & set(nat))
+    nat_used = {k: nat[k] for k in shared} if shared and set(swap) <= set(nat) else nat
+    s_tot = sum(s for s, _ in swap.values()) / max(1, sum(n for _, n in swap.values()))
+    n_tot = sum(s for s, _ in nat_used.values()) / max(1, sum(n for _, n in nat_used.values()))
+    point = s_tot / n_tot if n_tot > 0 else math.nan
     if shared and set(swap) <= set(nat):
         S = torch.tensor(
             [[swap[k][0], swap[k][1], nat[k][0], nat[k][1]] for k in shared], dtype=torch.float64
@@ -124,7 +133,16 @@ def summarize_plan(
         groups[tuple(d.get(f) for f in group_fields)].append(d)
     rows = []
     for k, ds in sorted(groups.items(), key=lambda kv: str(kv[0])):
-        per_seed = {int(d["seed"]): (int(d["n_successes"]), int(d["n_episodes"])) for d in ds}
+        per_seed: dict[int, tuple[int, int]] = {}
+        for d in ds:  # audit BUG-11: two different runs on one seed must not overwrite silently
+            v = (int(d["n_successes"]), int(d["n_episodes"]))
+            sd = int(d["seed"])
+            if sd in per_seed and per_seed[sd] != v:
+                raise ValueError(
+                    f"{exp} group {k}: seed {sd} has two different runs ({per_seed[sd]} vs {v}); "
+                    "add the field that tells them apart to group_fields"
+                )
+            per_seed[sd] = v
         ci = bootstrap_ci(_episodes(per_seed), n_boot=N_BOOT)
         row = dict(zip(group_fields, k, strict=True))
         row.update(
@@ -165,11 +183,36 @@ def summarize_plan(
     return rows
 
 
-def geometry_vs_function(rows: list[dict]) -> list[dict]:
-    """RQ2: per task and planner, Spearman of each geometry score vs retention across configs."""
+# viewpoints keeps the per-frame reruns (audit BUG-02) apart from the S5 shared-draw runs
+# (empty), which share every other field and the seeds.
+E2_GROUP_FIELDS = (
+    "task",
+    "donor",
+    "layer",
+    "map",
+    "map_fit",
+    "order",
+    "n_glimpses",
+    "mode",
+    "viewpoints",
+    "planner",
+)
+
+
+FLOOR_MAPS = ("random_orthogonal", "shuffled_procrustes")
+
+
+def geometry_vs_function(rows: list[dict], include_floors: bool = False) -> list[dict]:
+    """RQ2: per task and planner, Spearman of each geometry score vs retention across configs.
+
+    Floors are left out by default (audit RSN-02): they sit at zero retention by design and
+    anchor the correlation. mKNN and CKA are scores of the raw donor tokens (map-free), retrieval
+    and residual of the mapped ones, so only the latter two compare maps of one donor."""
     out = []
     by: dict = defaultdict(list)
     for r in rows:
+        if not include_floors and r.get("map") in FLOOR_MAPS:
+            continue
         if "retention" in r:
             by[(r["task"], r["planner"])].append(r)
     for (task, planner), rs in sorted(by.items()):
@@ -199,6 +242,14 @@ def summarize_rollout(results: Path = RESULTS) -> list[dict]:
             sw_ci = d["swapped_cos_ci95"][i]
             na_ci = d["native_cos_ci95"][i]
             rr = d["mse_ratio_by_horizon"][i]
+            # Audit RSN-04/BUG-12: ratio of means (robust to tiny native errors) and the
+            # swapped-vs-native divergence, both from the per-window values in metrics.json.
+            rom = {}
+            sw_s = d["swapped"].get("mse_per_sample")
+            na_s = d["native"].get("mse_per_sample")
+            if sw_s and na_s:
+                rom = ratio_of_means_ci(sw_s[i], na_s[i], n_boot=2000)
+            div = d.get("swap_vs_native") or {}
             rows.append(
                 {
                     "task": cfg.get("task"),
@@ -218,6 +269,11 @@ def summarize_rollout(results: Path = RESULTS) -> list[dict]:
                     "mse_ratio": rr["mse_ratio"],
                     "mse_ratio_lo": rr["ci95"][0],
                     "mse_ratio_hi": rr["ci95"][1],
+                    "mse_ratio_of_means": rom.get("mean"),
+                    "mse_ratio_of_means_lo": rom.get("lo"),
+                    "mse_ratio_of_means_hi": rom.get("hi"),
+                    "swap_vs_native_cos": (div.get("cos") or [None] * (i + 1))[i],
+                    "swap_vs_native_mse": (div.get("mse") or [None] * (i + 1))[i],
                     "start_rel_residual": d["start"]["rel_residual"],
                     "rank_spearman": rk.get("spearman"),
                     "rank_top1_agree": rk.get("top1_agree"),
@@ -320,17 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         fields = ("task", "donor", "layer", "map", "planner")
         if a.exp == "e2_glimpse":
-            fields = (
-                "task",
-                "donor",
-                "layer",
-                "map",
-                "map_fit",
-                "order",
-                "n_glimpses",
-                "mode",
-                "planner",
-            )
+            fields = E2_GROUP_FIELDS
         rows = summarize_plan(a.exp, a.results, group_fields=fields)
         extra = {"geometry_vs_function": geometry_vs_function(rows)} if a.exp == "e1_plan" else {}
     csv_p = write_csv(rows, out / "summary.csv")

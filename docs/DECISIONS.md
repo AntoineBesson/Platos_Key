@@ -31,7 +31,7 @@ The Hazy scale is ||Y~||_F / ||X~||_F. When d_s > d_t (ViT-B donors into a small
 
 `RandomOrthogonal` applies the same scale rule to its own random R, so both floors (random and shuffled) are norm-matched to ||Y~|| and differ from the real fit only in direction. The Procrustes fit's scale is kept in `diag["scale_procrustes_fit"]`.
 
-A related caveat: when d_s > d_t, noise-free Y = s X R + b is recovered exactly only if X's covariance leaves range(R) invariant (true for whitened X). With anisotropic X the rotation is the best semi-orthogonal fit, not the generator; ridge recovers any affine generator.
+A related caveat: when d_s > d_t, noise-free Y = s X R + b is recovered exactly only if X's covariance leaves range(R) invariant (true for whitened X). With anisotropic X the thin-SVD rotation is neither the generator nor the best semi-orthogonal fit: when d_s > d_t, ||X~ R||_F depends on R, the least-squares semi-orthogonal (Stiefel) problem has no closed form, and U V^T can be far from its optimum (audit 17 Dec 2026: residual 0.74 where an exact semi-orthogonal map gives 0). `ProcrustesScale` is the standard closed-form Procrustes map Plato's Key uses, not the optimal semi-orthogonal map. Ridge recovers any affine generator.
 
 ### 2026-11-30: Action-ranking metric for E1 (S2)
 

@@ -410,7 +410,7 @@ for label, keep in [
     for tasks in [("pusht",), ("wall",), ("pusht", "wall")]:
         rows = [r for r in cem if r["task"] in tasks and keep(r)]
         for key in ["geo_retrieval_top1", "geo_val_residual"]:
-            pairs = [(float(r[key]), float(r["success"])) for r in rows]
+            pairs = [(float(r[key]), float(r["retention"])) for r in rows]
             rho = spearman([a for a, _ in pairs], [b for _, b in pairs])
             lo, hi = boot_spearman(pairs)
             print(

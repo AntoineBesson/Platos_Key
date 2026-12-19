@@ -6,14 +6,16 @@
 partly works on \wall{}: the block's angle and position must be right within tight tolerances,
 the agent's side of a wall need not be. Dynamics were not the main bottleneck on \pusht{} and
 \wall{}, where for real maps the predictor damps the input error relative to its own error; on
-\pmaze{} the error of the best maps does grow over $10$ steps, by up to $1.7$ times
-(\cref{sec:results:rollouts}), so this may not hold for longer horizons. Ranking is where maps
+\pmaze{} the mean per-window error ratio of the best maps rises over $10$ steps, by up to $1.7$
+times, but their directional error ratio falls (\cref{sec:results:rollouts}), so we do not read
+it as compounding until the ratio of mean errors is computed. Ranking is where maps
 differ most, and ranking agreement predicts planning success about as well as the in-domain
 residual and retrieval do. A map is good for planning
 when the distances it produces between nearby states keep the order the native distances have.
 
 \paragraph{Why a rotation keeps semantics but not usable pose.} On ADE20K, rotation keeps $95\%$ of
-\dinothree{}'s segmentation mIoU and beats ridge; on \pusht{} it plans $2/50$ episodes against
+native \dinotwo{}'s segmentation mIoU with \dinothree{} tokens and beats ridge on mIoU (not on
+pixel accuracy); on \pusht{} it plans $2/50$ episodes against
 ridge's $19/50$. A rotation with a single scale preserves the angles and norm ratios of the donor
 space, which is enough for a linear class probe whose classes are separated by large margins. The pose
 is mostly kept too: a readout retrained on rotated tokens finds it about as well as the native

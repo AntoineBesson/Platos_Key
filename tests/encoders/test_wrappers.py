@@ -225,3 +225,24 @@ def test_build_encoder_registry():
     assert enc.model_id == "siglip2_vitb16"
     with pytest.raises(KeyError):
         build_encoder("nope")
+
+
+def test_vjepa2_rope_grid_follows_the_input_not_the_checkpoint_crop():
+    """Audit BUG-01: the 256 px checkpoint hard-codes a 16-token RoPE row; at 224 px the wrapper
+    must give the same tokens as a model configured for 224 px (same weights)."""
+    from pkw.encoders.vjepa2 import VJEPA2Encoder
+
+    m256 = tiny_vjepa2(crop_size=256)
+    m224 = tiny_vjepa2(crop_size=224)
+    m224.load_state_dict(m256.state_dict())
+    rope = [m for m in m256.modules() if hasattr(m, "get_position_ids")]
+    assert rope and all(m.grid_size == 16 for m in rope)
+    e256 = VJEPA2Encoder(model=m256, grid=GRID, device="cpu")
+    e224 = VJEPA2Encoder(model=m224, grid=GRID, device="cpu")
+    assert e256.rope_grid == GRID[0] and all(m.grid_size == GRID[0] for m in rope)
+    x = frames(2)
+    a, b = e256.encode(x, [-1])[-1].tokens, e224.encode(x, [-1])[-1].tokens
+    torch.testing.assert_close(a, b, atol=1e-6, rtol=1e-6)
+    # Row 1, column 0 must sit at RoPE (h=1, w=0), not (h=0, w=14).
+    _, h, w = rope[0].get_position_ids(torch.zeros(1, GRID[0] * GRID[1], 8))
+    assert (int(h[GRID[1]]), int(w[GRID[1]])) == (1, 0)
