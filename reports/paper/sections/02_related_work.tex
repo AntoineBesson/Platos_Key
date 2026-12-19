@@ -46,6 +46,8 @@ encoder output.
 
 \paragraph{Active vision.} Glimpse-based models build a scene representation from a sequence of
 small views~\cite{mnih2014ram}. \canvit{}~\cite{berreby2026canvit} writes glimpses into a
-canvas of patch tokens, distilled from a \dinothree{} teacher. To our knowledge, no prior work
-uses a glimpse canvas as the input of a world model \todo{re-check before submission, as in
-\cref{sec:intro}}.
+canvas of patch tokens, distilled from a \dinothree{} teacher. Fry et al.~\cite{fry2026avit}
+turn pretrained ViTs, \dinothree{} and \dinotwo{} among them, into glimpse encoders with a canvas
+memory and read the canvas out for depth, segmentation, correspondence and pose, but run no
+prediction or control. To our knowledge, no prior work uses a glimpse canvas as the input of a
+world model (search of arXiv and GitHub, 19 Dec 2026).
