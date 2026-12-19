@@ -40,7 +40,8 @@ def _runs(root: Path) -> list[dict]:
         cfg_p = m.parent / "config.yaml"
         if cfg_p.exists():  # job fields metrics.json may lack (map_fit before 7 Dec)
             cfg = yaml.safe_load(cfg_p.read_text()) or {}
-            for f in ("map_fit", "key", "git_sha"):  # git_sha: audit BUG-12
+            # git_sha: audit BUG-12; viewpoints: E2 per-frame reruns (BUG-02) are in config only
+            for f in ("map_fit", "key", "git_sha", "viewpoints"):
                 if f in cfg and f not in d:
                     d[f] = cfg[f]
         d["run_id"] = m.parent.name
@@ -180,6 +181,22 @@ def summarize_plan(
         row["git_shas"] = " ".join(sorted({str(d.get("git_sha", ""))[:7] for d in ds} - {""}))
         rows.append(row)
     return rows
+
+
+# viewpoints keeps the per-frame reruns (audit BUG-02) apart from the S5 shared-draw runs
+# (empty), which share every other field and the seeds.
+E2_GROUP_FIELDS = (
+    "task",
+    "donor",
+    "layer",
+    "map",
+    "map_fit",
+    "order",
+    "n_glimpses",
+    "mode",
+    "viewpoints",
+    "planner",
+)
 
 
 FLOOR_MAPS = ("random_orthogonal", "shuffled_procrustes")
@@ -359,17 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         fields = ("task", "donor", "layer", "map", "planner")
         if a.exp == "e2_glimpse":
-            fields = (
-                "task",
-                "donor",
-                "layer",
-                "map",
-                "map_fit",
-                "order",
-                "n_glimpses",
-                "mode",
-                "planner",
-            )
+            fields = E2_GROUP_FIELDS
         rows = summarize_plan(a.exp, a.results, group_fields=fields)
         extra = {"geometry_vs_function": geometry_vs_function(rows)} if a.exp == "e1_plan" else {}
     csv_p = write_csv(rows, out / "summary.csv")

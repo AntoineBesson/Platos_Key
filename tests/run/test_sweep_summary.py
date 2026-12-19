@@ -286,3 +286,39 @@ def test_paired_retention_point_uses_the_shared_native_seeds():
     r = retention_ci({0: (2, 5), 1: (2, 5), 2: (2, 5), 3: (2, 5)}, nat, n_boot=500)
     assert r["paired"] and abs(r["retention"] - 0.4) < 1e-12
     assert r["lo"] <= r["retention"] <= r["hi"]
+
+
+def test_e2_summary_separates_per_frame_reruns_from_s5_runs(tmp_path):
+    """Audit BUG-02 rerun (19 Dec): the per-frame runs share every field and seed with the S5
+    shared-draw runs except ``viewpoints``, which only config.yaml carries."""
+    import json
+
+    import yaml
+
+    from pkw.run.summary import E2_GROUP_FIELDS, summarize_plan
+
+    for i, (vp, succ) in enumerate([(None, 1), ("per_frame", 3)]):
+        d = tmp_path / "e2_glimpse" / f"run{i}"
+        d.mkdir(parents=True)
+        job = {
+            "task": "pusht",
+            "donor": "canvit",
+            "layer": -1,
+            "map": "ridge",
+            "map_fit": "per_t",
+            "order": "random",
+            "n_glimpses": 2,
+            "mode": "fresh",
+            "planner": "cem",
+            "seed": 104,
+            "key": f"k{i}",
+        }
+        if vp:
+            job["viewpoints"] = vp
+        (d / "config.yaml").write_text(yaml.safe_dump(job))
+        met = {k: v for k, v in job.items() if k != "viewpoints"}
+        (d / "metrics.json").write_text(json.dumps({**met, "n_successes": succ, "n_episodes": 5}))
+    rows = summarize_plan(
+        "e2_glimpse", tmp_path, e0_root=tmp_path / "e0", group_fields=E2_GROUP_FIELDS
+    )
+    assert {r["viewpoints"]: r["n_successes"] for r in rows} == {None: 1, "per_frame": 3}
