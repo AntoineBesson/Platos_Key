@@ -1,0 +1,48 @@
+dino_wm_sha: 0a9492fa12044b852ae9e001cc74604b79c8bb0c
+donor: dinov3
+exp: e1_rollout
+frameskip: 5
+git_sha: 1c81845e23dd48371fa0c285db4e0bc440bc9973
+horizon: 10
+key: ba0252cb8a
+layer: -1
+map: ridge
+map_meta:
+  alpha: 1.0e-06
+  diag:
+    alpha: 1.0e-06
+    n_fit: 980000
+    val_residual: &id001
+      1.0e-06: 0.340657547635495
+      1.0e-05: 0.34076477349039475
+      0.0001: 0.3447371195356119
+      0.001: 0.3706394559101878
+      0.01: 0.4214331043843089
+      0.1: 0.4888546584024725
+      1.0: 0.6094160290987939
+  donor: dinov3
+  env: wall
+  geometry:
+    cka: 0.7571618296298651
+    mknn: 0.6324
+    mknn_k: 10
+    pooling: token mean per frame
+    retrieval_chance: 0.001
+    retrieval_gallery: 1000
+    retrieval_top1: 0.536
+    val_frames: 1000
+    val_residual: 0.3406575478543794
+  layer: -1
+  map: ridge
+  n_fit_tokens: 980000
+  n_val_tokens: 196000
+  seed: 0
+  tokens_per_frame: 196
+  val_residual_by_alpha: *id001
+metrics: v2
+n_candidates: 16
+n_windows: 200
+num_hist: 1
+run_id: wall_dinov3_L-1_ridge_s1_20261216-001736
+seed: 1
+task: wall
