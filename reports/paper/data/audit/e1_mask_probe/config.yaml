@@ -1,0 +1,20 @@
+dino_wm_sha: 0a9492fa12044b852ae9e001cc74604b79c8bb0c
+donors:
+- dinov3
+- siglip2
+exp: e1_mask_probe
+git_sha: 1c81845e23dd48371fa0c285db4e0bc440bc9973
+key: 8373090f74
+layer: -1
+maps:
+- procrustes
+- ridge
+- mlp
+- random_orthogonal
+- shuffled_procrustes
+n_fit: 3000
+n_test: 1000
+n_val: 600
+run_id: pusht_s0_20261215-221613
+seed: 0
+task: pusht

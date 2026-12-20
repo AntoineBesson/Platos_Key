@@ -1,0 +1,518 @@
+{
+  "rows": [
+    {
+      "config": "native",
+      "miou": 0.5009952187538147,
+      "iou_agent": 0.3974750339984894,
+      "iou_block": 0.6045153737068176,
+      "n_test": 1000,
+      "probe": {
+        "lam": 0.01,
+        "val_miou_by_lam": {
+          "1e-06": 0.4968640208244324,
+          "0.0001": 0.4969928562641144,
+          "0.01": 0.4975188076496124,
+          "1.0": 0.3885851502418518
+        }
+      }
+    },
+    {
+      "config": "dinov3/procrustes",
+      "miou": 0.4013208746910095,
+      "iou_agent": 0.2708926200866699,
+      "iou_block": 0.5317491292953491,
+      "n_test": 1000,
+      "retention": 0.8010473847389221,
+      "retention_lo": 0.7908854484558105,
+      "retention_hi": 0.8120976686477661
+    },
+    {
+      "config": "dinov3/ridge",
+      "miou": 0.5451188087463379,
+      "iou_agent": 0.43727585673332214,
+      "iou_block": 0.652961790561676,
+      "n_test": 1000,
+      "retention": 1.0880718231201172,
+      "retention_lo": 1.07950758934021,
+      "retention_hi": 1.0971064567565918
+    },
+    {
+      "config": "dinov3/mlp",
+      "miou": 0.5437847971916199,
+      "iou_agent": 0.43911662697792053,
+      "iou_block": 0.648452877998352,
+      "n_test": 1000,
+      "retention": 1.0854090452194214,
+      "retention_lo": 1.0780918598175049,
+      "retention_hi": 1.092754602432251
+    },
+    {
+      "config": "dinov3/random_orthogonal",
+      "miou": 0.014893751591444016,
+      "iou_agent": 0.026688873767852783,
+      "iou_block": 0.0030986289493739605,
+      "n_test": 1000,
+      "retention": 0.02972833439707756,
+      "retention_lo": 0.028503620997071266,
+      "retention_hi": 0.03097674809396267
+    },
+    {
+      "config": "dinov3/shuffled_procrustes",
+      "miou": 0.16239795088768005,
+      "iou_agent": 0.005579518154263496,
+      "iou_block": 0.31921643018722534,
+      "n_test": 1000,
+      "retention": 0.32415077090263367,
+      "retention_lo": 0.31724584102630615,
+      "retention_hi": 0.3311663568019867
+    },
+    {
+      "config": "siglip2/procrustes",
+      "miou": 0.16474363207817078,
+      "iou_agent": 0.15117183327674866,
+      "iou_block": 0.1783154457807541,
+      "n_test": 1000,
+      "retention": 0.328832745552063,
+      "retention_lo": 0.3254302442073822,
+      "retention_hi": 0.33215317130088806
+    },
+    {
+      "config": "siglip2/ridge",
+      "miou": 0.30699172616004944,
+      "iou_agent": 0.2444497048854828,
+      "iou_block": 0.3695337772369385,
+      "n_test": 1000,
+      "retention": 0.6127638816833496,
+      "retention_lo": 0.6068539023399353,
+      "retention_hi": 0.6186594367027283
+    },
+    {
+      "config": "siglip2/mlp",
+      "miou": 0.5018938183784485,
+      "iou_agent": 0.4229503273963928,
+      "iou_block": 0.5808373093605042,
+      "n_test": 1000,
+      "retention": 1.001793622970581,
+      "retention_lo": 0.9943017959594727,
+      "retention_hi": 1.0093622207641602
+    },
+    {
+      "config": "siglip2/random_orthogonal",
+      "miou": 0.03360637649893761,
+      "iou_agent": 0.054552383720874786,
+      "iou_block": 0.012660367414355278,
+      "n_test": 1000,
+      "retention": 0.06707923114299774,
+      "retention_lo": 0.06588556617498398,
+      "retention_hi": 0.0684029757976532
+    },
+    {
+      "config": "siglip2/shuffled_procrustes",
+      "miou": 0.03914199769496918,
+      "iou_agent": 0.0023313136771321297,
+      "iou_block": 0.0759526789188385,
+      "n_test": 1000,
+      "retention": 0.07812849432229996,
+      "retention_lo": 0.07643329352140427,
+      "retention_hi": 0.07987448573112488
+    },
+    {
+      "config": "dinov3/own_probe",
+      "miou": 0.5892730951309204,
+      "iou_agent": 0.4626286029815674,
+      "iou_block": 0.7159175276756287,
+      "n_test": 1000,
+      "retention": 1.176205039024353,
+      "retention_lo": 1.1654421091079712,
+      "retention_hi": 1.1870861053466797,
+      "probe": {
+        "lam": 0.01,
+        "val_miou_by_lam": {
+          "1e-06": 0.5920634865760803,
+          "0.0001": 0.5921530723571777,
+          "0.01": 0.5943326950073242,
+          "1.0": 0.48337337374687195
+        }
+      }
+    },
+    {
+      "config": "siglip2/own_probe",
+      "miou": 0.31556591391563416,
+      "iou_agent": 0.25120028853416443,
+      "iou_block": 0.37993159890174866,
+      "n_test": 1000,
+      "retention": 0.6298781037330627,
+      "retention_lo": 0.6236820816993713,
+      "retention_hi": 0.6360114812850952,
+      "probe": {
+        "lam": 1e-06,
+        "val_miou_by_lam": {
+          "1e-06": 0.3159236013889313,
+          "0.0001": 0.31591638922691345,
+          "0.01": 0.3145778179168701,
+          "1.0": 0.2419576495885849
+        }
+      }
+    }
+  ],
+  "n_fit": 3000,
+  "n_val": 600,
+  "n_test": 1000,
+  "map_meta": {
+    "dinov3/procrustes": {
+      "env": "pusht",
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "procrustes",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "scale_projected": 4.949500190470117,
+        "scale_hazy": 4.891847749837201,
+        "scale_lstsq": 3.646280570336985,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 0.7256822830474104,
+        "retrieval_top1": 0.507,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "dinov3/ridge": {
+      "env": "pusht",
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "ridge",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "val_residual_by_alpha": {
+        "1e-06": 0.4494017203366965,
+        "1e-05": 0.4493925300343263,
+        "0.0001": 0.44944703236732597,
+        "0.001": 0.4526718284374849,
+        "0.01": 0.4720878077469281,
+        "0.1": 0.5182772975143338,
+        "1.0": 0.6174001569093336
+      },
+      "alpha": 1e-05,
+      "diag": {
+        "alpha": 1e-05,
+        "n_fit": 980000,
+        "val_residual": {
+          "1e-06": 0.4494017203366965,
+          "1e-05": 0.4493925300343263,
+          "0.0001": 0.44944703236732597,
+          "0.001": 0.4526718284374849,
+          "0.01": 0.4720878077469281,
+          "0.1": 0.5182772975143338,
+          "1.0": 0.6174001569093336
+        }
+      },
+      "geometry": {
+        "val_residual": 0.44939253004843466,
+        "retrieval_top1": 0.695,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "dinov3/mlp": {
+      "env": "pusht",
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "mlp",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "final_train_mse_std": 0.05776774986787718,
+        "n_fit": 980000,
+        "val_residual": [
+          0.38013289048355664,
+          0.32834156181146223,
+          0.3041993668691061,
+          0.2891612939845954,
+          0.28018753917969186,
+          0.2737645166849925,
+          0.26818966305135855,
+          0.26544078946507327,
+          0.26254349877262045,
+          0.2593930591515103,
+          0.257573967055721,
+          0.2553530293917211,
+          0.25432876146815897,
+          0.25298527949766303,
+          0.25201704419614246,
+          0.25126753884546904,
+          0.2506939155969242,
+          0.2503662929438897,
+          0.25021982105476565,
+          0.2501823850312857
+        ]
+      },
+      "geometry": {
+        "val_residual": 0.2501823850312857,
+        "retrieval_top1": 0.808,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999296,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "dinov3/random_orthogonal": {
+      "env": "pusht",
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "random_orthogonal",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "scale_procrustes_fit": 4.949500190470117,
+        "scale_projected": 6.851664480354919,
+        "scale_hazy": 4.891847749837201,
+        "scale_lstsq": 0.05186661672985749,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 1.4090173034414353,
+        "retrieval_top1": 0.0,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "dinov3/shuffled_procrustes": {
+      "env": "pusht",
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "shuffled_procrustes",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "group_size": 196,
+        "scale_projected": 4.968423772225379,
+        "scale_hazy": 4.8918477498372015,
+        "scale_lstsq": 2.746663822397828,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 0.8452192829841586,
+        "retrieval_top1": 0.0,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/procrustes": {
+      "env": "pusht",
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "procrustes",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "scale_projected": 0.8556477007078778,
+        "scale_hazy": 0.8239960372609643,
+        "scale_lstsq": 0.35102097512936037,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 1.0867321935233158,
+        "retrieval_top1": 0.155,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/ridge": {
+      "env": "pusht",
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "ridge",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "val_residual_by_alpha": {
+        "1e-06": 0.5767553712369984,
+        "1e-05": 0.5767552570020195,
+        "0.0001": 0.5767544390145329,
+        "0.001": 0.5767506961850694,
+        "0.01": 0.5770517769970315,
+        "0.1": 0.5873284053628948,
+        "1.0": 0.6458385413567389
+      },
+      "alpha": 0.001,
+      "diag": {
+        "alpha": 0.001,
+        "n_fit": 980000,
+        "val_residual": {
+          "1e-06": 0.5767553712369984,
+          "1e-05": 0.5767552570020195,
+          "0.0001": 0.5767544390145329,
+          "0.001": 0.5767506961850694,
+          "0.01": 0.5770517769970315,
+          "0.1": 0.5873284053628948,
+          "1.0": 0.6458385413567389
+        }
+      },
+      "geometry": {
+        "val_residual": 0.5767506963509293,
+        "retrieval_top1": 0.117,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/mlp": {
+      "env": "pusht",
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "mlp",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "final_train_mse_std": 0.10660822220675799,
+        "n_fit": 980000,
+        "val_residual": [
+          0.4379783235738857,
+          0.4025275638944408,
+          0.3836023514521747,
+          0.3734405019759786,
+          0.36429605382876656,
+          0.3586198822679086,
+          0.35515036623909324,
+          0.3496825984743409,
+          0.3466554815891819,
+          0.3447087930973698,
+          0.3414124166601768,
+          0.3395958368739333,
+          0.33797786849770173,
+          0.336815613047605,
+          0.3354576038172585,
+          0.33466243706278337,
+          0.3340723201973143,
+          0.33368190134565934,
+          0.3335000163635944,
+          0.33346109455151113
+        ]
+      },
+      "geometry": {
+        "val_residual": 0.33346109455151113,
+        "retrieval_top1": 0.33,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.4953122761861226,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/random_orthogonal": {
+      "env": "pusht",
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "random_orthogonal",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "scale_procrustes_fit": 0.8556477007078778,
+        "scale_projected": 1.1730857969757393,
+        "scale_hazy": 0.8239960372609643,
+        "scale_lstsq": -0.0057498062683543245,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 1.4179761879706663,
+        "retrieval_top1": 0.001,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/shuffled_procrustes": {
+      "env": "pusht",
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "shuffled_procrustes",
+      "seed": 0,
+      "n_fit_tokens": 980000,
+      "n_val_tokens": 196000,
+      "tokens_per_frame": 196,
+      "diag": {
+        "group_size": 196,
+        "scale_projected": 0.8577876538445813,
+        "scale_hazy": 0.8239960372609645,
+        "scale_lstsq": 0.2611231017243193,
+        "rank": 384,
+        "n_fit": 980000
+      },
+      "geometry": {
+        "val_residual": 1.1418263198526795,
+        "retrieval_top1": 0.0,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    }
+  },
+  "seconds": 540.7190444469452
+}

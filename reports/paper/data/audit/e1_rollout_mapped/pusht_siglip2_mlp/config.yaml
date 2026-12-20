@@ -1,0 +1,59 @@
+dino_wm_sha: 0a9492fa12044b852ae9e001cc74604b79c8bb0c
+donor: siglip2
+exp: e1_rollout
+frameskip: 5
+git_sha: 1c81845e23dd48371fa0c285db4e0bc440bc9973
+horizon: 10
+key: 0bf83287d0
+layer: -1
+map: mlp
+map_meta:
+  diag:
+    final_train_mse_std: 0.10660822220675799
+    n_fit: 980000
+    val_residual:
+    - 0.4379783235738857
+    - 0.4025275638944408
+    - 0.3836023514521747
+    - 0.3734405019759786
+    - 0.36429605382876656
+    - 0.3586198822679086
+    - 0.35515036623909324
+    - 0.3496825984743409
+    - 0.3466554815891819
+    - 0.3447087930973698
+    - 0.3414124166601768
+    - 0.3395958368739333
+    - 0.33797786849770173
+    - 0.336815613047605
+    - 0.3354576038172585
+    - 0.33466243706278337
+    - 0.3340723201973143
+    - 0.33368190134565934
+    - 0.3335000163635944
+    - 0.33346109455151113
+  donor: siglip2
+  env: pusht
+  geometry:
+    cka: 0.4953122761861226
+    mknn: 0.27999999999999997
+    mknn_k: 10
+    pooling: token mean per frame
+    retrieval_chance: 0.001
+    retrieval_gallery: 1000
+    retrieval_top1: 0.33
+    val_frames: 1000
+    val_residual: 0.33346109455151113
+  layer: -1
+  map: mlp
+  n_fit_tokens: 980000
+  n_val_tokens: 196000
+  seed: 0
+  tokens_per_frame: 196
+metrics: v2
+n_candidates: 16
+n_windows: 200
+num_hist: 3
+run_id: pusht_siglip2_L-1_mlp_s1_20261216-001643
+seed: 1
+task: pusht

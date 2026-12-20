@@ -35,15 +35,35 @@ reproduces native encodings and 5-step rollouts on one validation trajectory per
 relative error of about $10^{-6}$ on \pusht{} and \pmaze{} and about $10^{-3}$ on \wall{}, whose
 frames are upsampled to 224 pixels so that the uint8 round trip of the swap path is not exact.
 
-\section{Map hyperparameters}
+\section{Map hyperparameters and run index}
 \label{app:maps}
-
-\stub{Table of the selected ridge $\lambda$, PCA $k$, the val residual per epoch of the trained maps (fixed $20$ epochs, last kept), the logged scales
-($s$, $s_{\mathrm{H}}$, least squares) and the val geometric scores, per (task, donor, map).
-Source: \texttt{results/maps/\{env\}/*.pt} \texttt{info} (cluster).}
-
-\section{Run index}
 \label{app:runs}
 
-\stub{One row per reported number: experiment, configuration, git SHA, seeds, episode count,
-GPU hours. Generated from \texttt{docs/EXPERIMENTS.md}.}
+\Cref{tab:runs} lists every planning configuration in this paper with its seeds, successes, the
+val relative residual and retrieval top-1 of its map, GPU hours and the git commits of its runs.
+Map hyperparameters (ridge $\lambda$ and PCA $k$ chosen on val, the per-epoch val residual of
+the trained maps, and the logged scales $s$, $s_{\mathrm{H}}$ and least squares) are stored with
+each fitted map (\texttt{results/maps/\{env\}/*.pt}, field \texttt{info}) and in
+\texttt{docs/EXPERIMENTS.md}; job ids are in \texttt{docs/EXPERIMENTS.md} and
+\texttt{data/audit/gpu\_hours.csv}.
+
+{\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{@{}llllllrrrrl@{}}
+  \caption{\textbf{Run index}, generated from \texttt{data/audit} by
+    \texttt{scripts/make\_figure\_data.py}. GPU hours are wall time on the card that ran the job
+    (P100 or 3090). Residual and retrieval are on the task's val frames.}
+  \label{tab:runs}\\
+  \toprule
+  Task & Donor & Layer & Map & Planner & Seeds & Succ. & Resid. & Top-1 & GPU h & Commits \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Task & Donor & Layer & Map & Planner & Seeds & Succ. & Resid. & Top-1 & GPU h & Commits \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \input{figures/data/tab_runs_body.tex}
+\end{longtable}
+}

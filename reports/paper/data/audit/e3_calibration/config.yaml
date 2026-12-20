@@ -1,0 +1,23 @@
+calibrate: 10
+device: cuda
+diagnose: null
+dino_wm_sha: 0a9492fa12044b852ae9e001cc74604b79c8bb0c
+donors:
+- dinov3
+- siglip2
+- dinov2
+exp: e3_intphys_calibrate
+force: false
+frame_step: 3
+git_sha: 46d82585e56f5b7052d75eff8930200dff75ac70
+intphys_root: /tmp/intphys_1159412/dev
+maps:
+- procrustes
+- ridge
+- random_orthogonal
+- shuffled_procrustes
+max_sets: null
+run_id: calibrate_s0_20261216-104424
+seed: 0
+stride: 8
+window: 16
