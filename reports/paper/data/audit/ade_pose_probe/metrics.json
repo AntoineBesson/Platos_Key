@@ -1,0 +1,258 @@
+{
+  "rows": [
+    {
+      "config": "native",
+      "pos_err_median": 16.358491897583008,
+      "angle_err_median_deg": 6.206792831420898,
+      "in_tolerance": 0.6050000190734863,
+      "n_test": 1000,
+      "probe": {
+        "lam": 0.001,
+        "val_mse_by_lam": {
+          "0.0001": 0.04041387885808945,
+          "0.001": 0.040244657546281815,
+          "0.01": 0.04068395495414734,
+          "0.1": 0.052285972982645035,
+          "1.0": 0.1073225736618042
+        }
+      }
+    },
+    {
+      "config": "dinov3/procrustes@ade20k",
+      "pos_err_median": 154.22142028808594,
+      "angle_err_median_deg": 150.4387664794922,
+      "in_tolerance": 0.0,
+      "n_test": 1000,
+      "retention": 0.0,
+      "retention_lo": 0.0,
+      "retention_hi": 0.0
+    },
+    {
+      "config": "dinov3/ridge@ade20k",
+      "pos_err_median": 161.95970153808594,
+      "angle_err_median_deg": 134.03982543945312,
+      "in_tolerance": 0.0,
+      "n_test": 1000,
+      "retention": 0.0,
+      "retention_lo": 0.0,
+      "retention_hi": 0.0
+    },
+    {
+      "config": "siglip2/procrustes@ade20k",
+      "pos_err_median": 226.9102325439453,
+      "angle_err_median_deg": 133.0742645263672,
+      "in_tolerance": 0.0,
+      "n_test": 1000,
+      "retention": 0.0,
+      "retention_lo": 0.0,
+      "retention_hi": 0.0
+    },
+    {
+      "config": "siglip2/ridge@ade20k",
+      "pos_err_median": 234.1047821044922,
+      "angle_err_median_deg": 141.14320373535156,
+      "in_tolerance": 0.0,
+      "n_test": 1000,
+      "retention": 0.0,
+      "retention_lo": 0.0,
+      "retention_hi": 0.0
+    },
+    {
+      "config": "dinov3/own_probe",
+      "pos_err_median": 14.354130744934082,
+      "angle_err_median_deg": 5.368337631225586,
+      "in_tolerance": 0.6690000295639038,
+      "n_test": 1000,
+      "retention": 1.1057851314544678,
+      "retention_lo": 1.0511939525604248,
+      "retention_hi": 1.1652462482452393,
+      "probe": {
+        "lam": 0.0001,
+        "val_mse_by_lam": {
+          "0.0001": 0.02764522284269333,
+          "0.001": 0.027689047157764435,
+          "0.01": 0.0285286083817482,
+          "0.1": 0.03713105246424675,
+          "1.0": 0.08163994550704956
+        }
+      }
+    },
+    {
+      "config": "siglip2/own_probe",
+      "pos_err_median": 17.9089298248291,
+      "angle_err_median_deg": 6.333460330963135,
+      "in_tolerance": 0.578000009059906,
+      "n_test": 1000,
+      "retention": 0.9553718566894531,
+      "retention_lo": 0.9059906601905823,
+      "retention_hi": 1.0067362785339355,
+      "probe": {
+        "lam": 0.0001,
+        "val_mse_by_lam": {
+          "0.0001": 0.043500661849975586,
+          "0.001": 0.043540239334106445,
+          "0.01": 0.04396345466375351,
+          "0.1": 0.048598479479551315,
+          "1.0": 0.08699844032526016
+        }
+      }
+    }
+  ],
+  "n_fit": 3000,
+  "n_val": 600,
+  "n_test": 1000,
+  "map_meta": {
+    "dinov3/procrustes@ade20k": {
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "procrustes@ade20k",
+      "fit_domain": "ADE20K training images, 224 px center crops",
+      "seed": 0,
+      "n_fit_images": 1000,
+      "n_val_images": 300,
+      "n_fit_tokens": 196000,
+      "geometry_ade20k": {
+        "val_residual": 0.7889783419177211,
+        "retrieval_top1": 1.0,
+        "retrieval_gallery": 300,
+        "retrieval_chance": 0.0033333333333333335,
+        "mknn": 0.6483333333333333,
+        "mknn_k": 10,
+        "cka": 0.8993291896980022,
+        "pooling": "token mean per frame",
+        "val_frames": 300
+      },
+      "env": "pusht",
+      "geometry": {
+        "val_residual": 1.6716223984161476,
+        "retrieval_top1": 0.003,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "dinov3/ridge@ade20k": {
+      "donor": "dinov3",
+      "layer": -1,
+      "map": "ridge@ade20k",
+      "fit_domain": "ADE20K training images, 224 px center crops",
+      "seed": 0,
+      "n_fit_images": 1000,
+      "n_val_images": 300,
+      "n_fit_tokens": 196000,
+      "val_residual_by_alpha": {
+        "1e-06": 0.6543354183791898,
+        "1e-05": 0.6543251223389949,
+        "0.0001": 0.6542238381040352,
+        "0.001": 0.6533565084232318,
+        "0.01": 0.6513387454449538,
+        "0.1": 0.6833145727870802,
+        "1.0": 0.8116405457965883
+      },
+      "alpha": 0.01,
+      "geometry_ade20k": {
+        "val_residual": 0.6513387454376138,
+        "retrieval_top1": 1.0,
+        "retrieval_gallery": 300,
+        "retrieval_chance": 0.0033333333333333335,
+        "mknn": 0.6483333333333333,
+        "mknn_k": 10,
+        "cka": 0.8993291896980022,
+        "pooling": "token mean per frame",
+        "val_frames": 300
+      },
+      "env": "pusht",
+      "geometry": {
+        "val_residual": 1.4309270802909122,
+        "retrieval_top1": 0.003,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.2861,
+        "mknn_k": 10,
+        "cka": 0.48772612634999374,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/procrustes@ade20k": {
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "procrustes@ade20k",
+      "fit_domain": "ADE20K training images, 224 px center crops",
+      "seed": 0,
+      "n_fit_images": 1000,
+      "n_val_images": 300,
+      "n_fit_tokens": 196000,
+      "geometry_ade20k": {
+        "val_residual": 1.0284291023050267,
+        "retrieval_top1": 0.9866666666666667,
+        "retrieval_gallery": 300,
+        "retrieval_chance": 0.0033333333333333335,
+        "mknn": 0.5763333333333334,
+        "mknn_k": 10,
+        "cka": 0.8758594283842337,
+        "pooling": "token mean per frame",
+        "val_frames": 300
+      },
+      "env": "pusht",
+      "geometry": {
+        "val_residual": 1.878945605283128,
+        "retrieval_top1": 0.003,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    },
+    "siglip2/ridge@ade20k": {
+      "donor": "siglip2",
+      "layer": -1,
+      "map": "ridge@ade20k",
+      "fit_domain": "ADE20K training images, 224 px center crops",
+      "seed": 0,
+      "n_fit_images": 1000,
+      "n_val_images": 300,
+      "n_fit_tokens": 196000,
+      "val_residual_by_alpha": {
+        "1e-06": 0.7841652317429095,
+        "1e-05": 0.784165037100712,
+        "0.0001": 0.7841627312152675,
+        "0.001": 0.7841398395584569,
+        "0.01": 0.7839329535355245,
+        "0.1": 0.7832680565494347,
+        "1.0": 0.7957106944013308
+      },
+      "alpha": 0.1,
+      "geometry_ade20k": {
+        "val_residual": 0.7832680564916394,
+        "retrieval_top1": 0.9666666666666667,
+        "retrieval_gallery": 300,
+        "retrieval_chance": 0.0033333333333333335,
+        "mknn": 0.5763333333333334,
+        "mknn_k": 10,
+        "cka": 0.8758594283842337,
+        "pooling": "token mean per frame",
+        "val_frames": 300
+      },
+      "env": "pusht",
+      "geometry": {
+        "val_residual": 1.582151540343988,
+        "retrieval_top1": 0.003,
+        "retrieval_gallery": 1000,
+        "retrieval_chance": 0.001,
+        "mknn": 0.27999999999999997,
+        "mknn_k": 10,
+        "cka": 0.49531227618612694,
+        "pooling": "token mean per frame",
+        "val_frames": 1000
+      }
+    }
+  }
+}
