@@ -114,7 +114,8 @@ badly~\cite{zhang2026arcbench}. Closed-loop MPC is run for one donor and map
 \paragraph{Rollouts.} On held-out trajectories, we take one window per trajectory ($200$
 windows per task, start time drawn with a fixed seed), feed the $h$ history frames through
 either the native or the swapped encoder, and roll the predictor forward with the true actions
-for up to $10$ world-model steps ($5$ on \wall{}). At each horizon $k$ we compute the cosine
+for up to $10$ world-model steps ($9$ on \wall{}, the longest window that its held-out
+trajectories allow). At each horizon $k$ we compute the cosine
 similarity and mean squared error between the predicted visual latent and a target, and the
 paired ratio
 \begin{equation}
@@ -126,8 +127,8 @@ paired ratio
 the mean over the $W$ windows of the per-window ratio (a mean of ratios, not a ratio of mean
 errors, so windows with a small native error weigh heavily).
 The target in \cref{eq:ratio} is the native encoding of the true frame, so $\rho(k)$ also
-counts any bias that the map shares between all frames. Planning does not see that bias, since
-its goal is mapped too (\cref{sec:method:wm}). We therefore also report $\tilde\rho(k)$, the
+counts any bias that the map shares between all frames. Planning sees only the part of that
+bias that the predictor turns into a difference from the mapped goal (\cref{sec:method:wm}). We therefore also report $\tilde\rho(k)$, the
 same ratio with the swapped prediction compared with the mapped encoding of the true frame,
 $\mapf(\enc_s(o_k))$, which is the target the planner compares against, in a second rollout run with another window
 seed for \dinothree{} and \siglip{} on \pusht{} and \wall{} (control g). H3 is read on both.
@@ -137,7 +138,7 @@ one and $15$ copies with Gaussian noise of scale $0.1$ to $2.0$ in normalized ac
 Each candidate is scored with the visual term of the cost \eqref{eq:cost} under the native
 and under the swapped encoder, the goal being encoded by the same encoder as the start, as in
 planning. The goal is the frame at the end of the window, so ranking uses a horizon of $10$
-world-model steps on \pusht{} (twice the planning horizon of $5$) and $5$ on \wall{}. We report the Spearman and Kendall correlations between the two rankings, the
+world-model steps on \pusht{} (twice the planning horizon of $5$) and $9$ on \wall{}. We report the Spearman and Kendall correlations between the two rankings, the
 agreement on the best candidate (chance $1/16$), the normalized regret of the swapped choice
 under the native cost, and how often each side ranks the true actions first. Because planning
 adds a native proprioceptive term (\cref{eq:cost}), we also report ranking under the full cost
@@ -201,10 +202,11 @@ $t=16$, which gained nothing over $t=8$.
 
 \paragraph{Viewpoints.} The S5 runs drew the random and C2F ($t\ge2$) viewpoints once per call
 with a fixed seed, so every start frame got the same glimpse sequence, which the audit of
-\cref{sec:protocol:history} found. Those runs, the two pilots included, were repeated with
-viewpoints drawn per frame, seeded from the frame's pixels, on all $50$ episodes, with maps
-refitted on per-frame canvases. Only the per-frame runs are reported; no pilot run is reused in
-them. C2F at $t=1$ (the full scene) and EG-C2F (deterministic given the frame) were not affected.
+\cref{sec:protocol:history} found. The main random and C2F runs were repeated with viewpoints
+drawn per frame, seeded from the frame's pixels, on all $50$ episodes, with maps refitted on
+per-frame canvases, and only these are reported in the curves. The pilots were not repeated:
+they only guided the design and no pilot run enters the curves. The $t=8$ E2 floor predates the
+fix and is reported as such. C2F at $t=1$ (the full scene) and EG-C2F (deterministic given the frame) were not affected.
 By the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=1$, about $0.50$
 at $t=2$ and $1.0$ from $t=5$, so H4 (\cref{sec:protocol:hypotheses}) can be met only at
 $t\le2$, where the canvas is close to a single low-resolution view of the whole frame.
@@ -308,8 +310,9 @@ Planning success rates are reported with $95\%$ Clopper--Pearson intervals, whic
 informative at $0/n$ and $n/n$ (the run logs also keep percentile bootstrap intervals over
 episodes). Retention is swapped success divided by native success on the same episodes, with
 a percentile bootstrap ($10{,}000$ resamples) over seed blocks of $5$ episodes, paired between
-the swapped and the native run; the paired difference in success is reported next to it,
-because the ratio is unstable when native success is low. Rollout and probe metrics are
+the swapped and the native run. Because the ratio is unstable when native success is low, the
+tables also give both success counts on the same episodes, from which the raw difference can be
+read; paired per-episode differences with intervals are not reported. Rollout and probe metrics are
 bootstrapped over windows, images or frames. Every number is given with its episode, window or
 image count.
 
@@ -374,7 +377,7 @@ are listed separately at the end.
     1 Dec & Floors on $20$ episodes, real maps on $50$ & Floors only need to show they sit near zero & Plan \\
     1 Dec & Trained-map ablation (PCA-$k$, learned linear, MLP) for \dinothree{} and \siglip{} only & Compute; two main donors & Plan (commit \texttt{aae4031}) \\
     1 Dec & \pmaze{} reported as uninformative & A floor plans as well as the real maps & Evaluation \\
-    1 Dec & Segmentation readout on ADE20K added (\cref{sec:protocol:e1}) & Measure a geometric task with the same map types & Antoine, after E1 \\
+    1 Dec & Segmentation readout on ADE20K added (\cref{sec:protocol:e1}) & Measure a geometric task with the same map types & Author decision, after E1 \\
     2 Dec & MPC runs: \dinothree{} with ridge on \pusht{} and \wall{} & Best CEM retention; \pmaze{} uninformative & Evaluation \\
     2 Dec & E2 map type ridge instead of rotation & Rotation planned near zero on \pusht{} for every donor & Evaluation \\
     2 Dec & Pose readout on \pusht{} added & Test whether the native readout finds the pose in mapped tokens & After E1 \\
@@ -382,12 +385,12 @@ are listed separately at the end.
     2 Dec & E2 pilot 1: the $t=1$ map at every $t$ & Cheapest test of the E2 pipeline & Plan \\
     2 Dec & E2 pilot 2: one ridge map per $t$ & Pilot 1 lost success as $t$ grew; per-$t$ maps reached a similar val residual at every $t$ & Evaluation (seeds $99$ to $102$), val frames \\
     2 Dec & E2 main runs: per-$(\text{order},t)$ maps, $t\in\{1,2,4,8\}$, random $t{=}1$ with its own map, \pusht{} and \wall{}, $50$ episodes & Pilot 2 recovered success; $t=16$ added nothing; a random first glimpse is not the full scene & Evaluation (seeds $99$ to $102$) \\
-    3 Dec & E2 closed loop and E3 kept in the paper; controls of \cref{sec:protocol:controls} specified, not run & Review of this draft; cluster time allocated later & Antoine \\
+    3 Dec & E2 closed loop and E3 kept in the paper; controls of \cref{sec:protocol:controls} specified, not run & Review of this draft; cluster time allocated later & Author decision \\
     15 Dec & Controls (a) to (i) and E3 run & Report text complete; cluster time allocated & Plan of \cref{sec:protocol:controls} \\
     16 Dec & E3 targets layer-normed; frame step $2$, window $32$, context $4$, max aggregation & \vjepa{}'s training target is layer-normed; native accuracy on the val half & Val half \\
     16 Dec & Ceiling at half an epoch for both predictors & One epoch exceeds the $36$-hour job limit; equal budget for reference and donor & Compute \\
     17 Dec & \vjepa{} and E2 random and C2F ($t\ge2$) rerun & Audit: rotary grid of $16$ on a $14$-patch input; one viewpoint draw for every frame & Code audit \\
-    19 Dec & E2 closed loop dropped, listed as future work & About $69$ GPU hours for one variant & Antoine \\
+    19 Dec & E2 closed loop dropped, listed as future work & About $69$ GPU hours for one variant & Author decision \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -450,6 +453,9 @@ configuration before any E1 result (commit \texttt{aae4031}) and is not in this 
 
 \paragraph{Other deviations.}
 \begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Rotation plus scale.} Counting only Procrustes, not PCA-$k$, as ``rotation plus
+    scale'' in H1 was decided on 9 December, after the E1 results; the plan listed both
+    (\cref{sec:results:e1} gives both readings).
   \item \textbf{Informative tasks.} \pmaze{} turned out to be solvable by a floor, so H1's ``two
     of three tasks'' means in practice ``both informative tasks'' (\pusht{} and \wall{}). The
     threshold is unchanged, but the task set changed after results, and under the literal rule
@@ -479,7 +485,7 @@ $0.8$; E1 first block (rotation, ridge and floors for two donors) $44.9$; segmen
 readouts $0.8$; more donors (\vjepa{}, \canvit{}) $19.5$; trained-map ablation $40.4$; rollouts
 $8.2$; MPC $8.9$; E2 pilots $6.3$ and $6.0$; E2 orders $50.2$; and, on 7 December, the
 retrained pose readout $0.7$ and middle-layer rollouts $2.3$. E0 is not included
-(\texttt{docs/EXPERIMENTS.md} gives its time per episode). From 15 to 19 December the controls,
+(\texttt{docs/EXPERIMENTS.md} gives its time per episode). From 15 to 20 December the controls,
 E3 and the audit reruns used $104.4$ GPU hours of wall time on the GPUs that ran them ($49.2$ on
 P100s and $55.2$ on 3090s; Slurm accounting, \texttt{data/audit/gpu\_hours.csv}): planning
 controls (E1 and E2, cross-domain maps included) $33.5$, the two half-epoch predictors $29.1$, E3 with its

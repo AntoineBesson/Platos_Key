@@ -110,7 +110,7 @@ per-episode differences; the raw differences are the successes in \cref{tab:e1} 
 
 \paragraph{Donors.} Rotation and ridge were run for all four donors. With ridge, \pusht{} success is
 $28/50$ for \canvit{} at $t=1$, $19/50$ for \dinothree{}, $13/50$ for \vjepa{} and $9/50$ for
-\siglip{}; on \wall{} it is $27/50$, $22/50$ (\vjepa{}), $19/50$ (\canvit{}) and $16/50$. \canvit{} was distilled from a \dinothree{} ViT-B teacher, and its one-glimpse canvas
+\siglip{}; on \wall{} it is $27/50$ for \dinothree{}, $22/50$ for \vjepa{}, $19/50$ for \canvit{} and $16/50$ for \siglip{}. \canvit{} was distilled from a \dinothree{} ViT-B teacher, and its one-glimpse canvas
 is a low-resolution view of the whole frame (\cref{sec:method:canvas}); the intervals of
 \canvit{} and \dinothree{} overlap ([0.41, 0.70] and [0.25, 0.53]), so we do not read the gap as
 a ranking.
@@ -119,9 +119,9 @@ a ranking.
 (\cref{sec:method:donors}), the video encoder behaves like the image donors: ridge plans $13/50$
 \pusht{} episodes ($0.26$ [0.15, 0.40], retention $0.30$ [0.17, 0.41]), $22/50$ on \wall{}
 (retention $0.73$ [0.37, 1.35]) and $49/50$ on \pmaze{}; rotation plans $3/50$, $6/50$ and
-$34/50$; its floors plan at most $1/20$. The sheared encodings of the first runs had given
-$9/50$ and $17/50$ with ridge on \pusht{} and \wall{}, so the fix raised ridge by a few episodes
-and left the ordering of maps unchanged. Fed one duplicated frame per tubelet, \vjepa{} sits
+$34/50$; its floors plan at most $1/20$. The invalid runs with sheared encodings, not used
+anywhere else in this paper, had given $9/50$ and $17/50$ with ridge on \pusht{} and \wall{}, so
+the fix raised ridge by a few episodes and left the ordering of maps unchanged. Fed one duplicated frame per tubelet, \vjepa{} sits
 between \siglip{} and \dinothree{} on both informative tasks, so these runs give no sign that a
 video encoder carries more of what \dinowm{} needs than an image encoder, nor less.
 
@@ -142,14 +142,17 @@ the verdict, so we give both readings.
 (retention $0.78$ to $1.02$; \vjepa{} $0.69$ [0.56, 0.84]), and on \wall{} it reaches $0.67$
 [0.39, 1.04] with
 \dinothree{}, just under the threshold with an interval that includes it (PCA-$k$: $0.70$). So the
-rotation part fails at the point estimate, narrowly for \dinothree{}. The plan's fallback, ``shared
+rotation part fails at the point estimate, narrowly for \dinothree{}. Counting PCA-$k$ as
+rotation plus scale, as the plan's map list allows (\cref{sec:protocol:deviations}), \dinothree{}
+passes the literal rule at the point estimate, exactly at the threshold on \wall{} ($21/50$,
+$0.70$ [0.38, 1.20]) and with $0.92$ on \pmaze{}. The plan's fallback, ``shared
 up to a linear map'', is met: \dinothree{} ridge keeps $0.90$ [0.71, 1.06] on \wall{} and $0.96$ on
 \pmaze{}, and \siglip{} MLP, \dinothree{} learned linear and \vjepa{} ridge ($0.73$ on \wall{},
 $1.00$ on \pmaze{}) also pass two of three at the point estimate. A \pmaze{} pass, however, is matched by the shuffled floor ($18/20$).
 
 \emph{Informative tasks, \pusht{} and \wall{}.} No donor passes with rotation: the best rotation
-retention on \pusht{} is $0.07$ [0.00, 0.14] (\vjepa{}, $3/50$). Linear maps do not pass on \pusht{} for any donor (best: \canvit{}
-ridge, $0.65$ [0.45, 0.84]). The \dinothree{} MLP passes on both point estimates ($0.93$ on
+retention on \pusht{} is $0.07$ [0.00, 0.14] (\vjepa{}, $3/50$). Linear maps fitted on tokens (ridge, learned linear) do not pass on
+\pusht{} for any donor (best: \canvit{} ridge, $0.65$ [0.45, 0.84]). The \dinothree{} MLP passes on both point estimates ($0.93$ on
 \pusht{}, $0.80$ on \wall{}), with a \wall{} interval of [0.44, 1.25] that does not exclude either
 answer. The linear map trained through the world model (control d, \cref{sec:results:controls}),
 which the plan did not list, also passes both at the point estimate ($0.88$ [0.73, 1.02] on
@@ -201,7 +204,7 @@ compound.
 Two cautions apply. The ratio is relative: native prediction error also grows with the
 horizon, so a falling ratio means that the swapped error grows more slowly than the native one,
 not that it shrinks in absolute terms. And the target is the native encoding, so $\rho(k)$
-counts the bias that the map shares between frames, which planning does not see
+counts the bias that the map shares between frames, which planning sees only in part
 (\cref{sec:method:function}).
 
 \paragraph{Against the mapped target.} A second rollout run ($200$ windows, another window
@@ -447,7 +450,9 @@ with the rollouts, and (h) and (i) with the readouts.
 \paragraph{The residual's size is not the problem.} Native tokens with isotropic noise as large
 as each map's val residual plan $17/20$ to $18/20$ \pusht{} episodes, even at the rotation's
 residual ($0.73$), where the rotation itself plans $2/50$. Noise drawn from the rotation's own
-residual covariance plans $6/20$, and from ridge's, $14/20$, against $19/50$ for ridge. So what
+residual covariance plans $6/20$, and from ridge's, $14/20$, a retention of $0.82$ [0.75, 0.94]
+on those $20$ episodes, against $0.44$ [0.30, 0.59] for ridge itself on its $50$ (each paired with
+native on its own episodes). So what
 hurts is the structure of the error, not its size, and a real map loses more than noise with the
 same size and the same covariance, presumably because its error also depends on the frame. On \wall{} every
 noise row is at native level on these $20$ episodes, matching the tolerance of \wall{} to every

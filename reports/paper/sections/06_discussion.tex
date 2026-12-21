@@ -51,8 +51,8 @@ on such a task should report a floor, or it will credit the representation with 
 proprioception does.
 
 \paragraph{Glimpses.} A canvas built from one low-resolution view of the whole scene plans about
-two thirds as well as the native encoder, although native \dinotwo{} at the same low resolution
-plans as well as at full resolution, and an entropy-guided order adds a few episodes as glimpses
+two thirds as well as the native encoder, although on \pusht{} native \dinotwo{} at the same low
+resolution plans as well as at full resolution (on \wall{} it drops to $20/50$ from $30/50$), and an entropy-guided order adds a few episodes as glimpses
 accumulate. The order matters more than the number of pixels seen: random glimpses
 that cover more pixels plan worse than one full view. Two conditions apply. The map must be
 refitted for each number of glimpses, because the canvas distribution moves; and with one map
@@ -69,8 +69,9 @@ canvas is kept across replanning rounds, the closed-loop question, is still open
     encoder (\dinotwo{} ViT-S/14), on three 2D tasks with short horizons, one of which a floor
     solves. Results may not hold for larger recipients, 3D scenes or long horizons, where latent
     rankings are known to degrade~\cite{alrasheed2026planninglimits}.
-  \item \textbf{Maps fitted in domain.} Every planning map is fitted on frames of the task. We do
-    not test whether a map fitted elsewhere transfers (\cref{sec:protocol:controls}, item i).
+  \item \textbf{Maps fitted in domain.} Every planning map that works is fitted on frames of the
+    task; maps fitted on ADE20K do not transfer (control i), a test with $20$ episodes and one
+    donor.
   \item \textbf{Controls at small scale.} The noise and cross-domain controls use $20$
     episodes; the donor-native ceiling was trained for half an epoch, for one donor and one task,
     with hyperparameters tuned for \dinotwo{}; the mapped-target rollouts cover two donors.

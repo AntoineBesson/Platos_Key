@@ -7,7 +7,8 @@ between language models keep at most $3/50$ \pusht{} successes for any of four d
 $18/50$ even from \dinotwo{}-B to \dinotwo{}-S. A linear map fitted on tokens keeps about half of
 native success with \dinothree{}, a linear map trained through the world model keeps $38/50$, and
 a two-layer MLP keeps $40/50$ against $43/50$ native. In these exploratory correlations, whether a map works is predicted by how well it preserves the ranking of
-nearby states and by its residual on task frames. A segmentation probe on natural images, with
+nearby states and by its residual on task frames, with one counterexample: the linear map trained
+through the world model has a larger residual than ridge and plans twice as well. A segmentation probe on natural images, with
 maps of the same types refitted there, ranks rotation above ridge, while object masks on the
 task's own frames rank the maps as planning does, so readouts on other data are a poor guide and
 maps fitted there do not plan at all. Representations are interchangeable for a world
