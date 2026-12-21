@@ -54,8 +54,8 @@ evaluation (\cref{tab:splits}).
     Split & Content & Used for \\
     \midrule
     fit & Up to $5{,}000$ frames (every 5th frame) from \dinowm{} training trajectories & Fitting maps \\
-    val & Up to $1{,}000$ frames from other training trajectories (disjoint episodes, seed 0) & Ridge $\lambda$, PCA $k$, epochs; geometric scores \\
-    planning val & $20$ episodes, seeds outside $99$ to $108$ \todo{fix seeds} & Planning-level decisions from 3 Dec 2026 on (closed-loop E2, E3) \\
+    val & Up to $1{,}000$ frames from other training trajectories (disjoint episodes, seed 0) & Ridge $\lambda$, PCA $k$ (trained maps: fixed $20$ epochs, val residual only logged); geometric scores \\
+    planning val & $20$ episodes, seeds $200$ to $203$ & Reserved for the closed-loop E2 map choice, which was not run; no reported number used it \\
     evaluation & $50$ planning episodes, seeds $99$ to $108$; held-out trajectories for rollouts & Every reported functional number; also the earlier decisions in \cref{sec:protocol:deviations} \\
     \bottomrule
   \end{tabularx}
@@ -78,8 +78,8 @@ retrain a recipient ourselves (\cref{sec:results:e0}).
 
 \paragraph{Coverage.} \Cref{tab:coverage} lists which donors, maps and tasks were run. The two
 main donors (\dinothree{}, \siglip{}) have every map type and both floors on all three tasks.
-\vjepa{} and \canvit{} have rotation and ridge only, and no floors \todo{run their floors, or
-keep this limit}. On \pmaze{} a floor succeeds (\cref{sec:results:e1}), so \pmaze{} cannot rank
+\vjepa{} and \canvit{} have rotation and ridge, and both floors on \pusht{} and \wall{} (run
+with the controls, \cref{sec:protocol:controls}, item f). On \pmaze{} a floor succeeds (\cref{sec:results:e1}), so \pmaze{} cannot rank
 maps, and comparisons between maps rest on \pusht{} and \wall{}.
 
 \begin{table}[tbp]
@@ -96,6 +96,7 @@ maps, and comparisons between maps rest on \pusht{} and \wall{}.
     \dinothree{}, \siglip{} & PCA-$k$, learned linear, MLP & 50 & 50 & 50 \\
     \dinothree{}, \siglip{} & floors & 20 & 20 & 20 \\
     \vjepa{}, \canvit{} $t{=}1$ & rotation, ridge & 50 & 50 & 50 \\
+    \vjepa{}, \canvit{} $t{=}1$ & floors & 20 & 20 & -- \\
     \dinothree{} & ridge, MPC (capped at 5 rounds) & 50 & 50 & -- \\
     \bottomrule
   \end{tabular}
@@ -113,30 +114,35 @@ badly~\cite{zhang2026arcbench}. Closed-loop MPC is run for one donor and map
 \paragraph{Rollouts.} On held-out trajectories, we take one window per trajectory ($200$
 windows per task, start time drawn with a fixed seed), feed the $h$ history frames through
 either the native or the swapped encoder, and roll the predictor forward with the true actions
-for up to $10$ world-model steps ($5$ on \wall{}). At each horizon $k$ we compute the cosine
+for up to $10$ world-model steps ($9$ on \wall{}, the longest window that its held-out
+trajectories allow). At each horizon $k$ we compute the cosine
 similarity and mean squared error between the predicted visual latent and a target, and the
 paired ratio
 \begin{equation}
-  \rho(k) = \frac{\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{swap}}_k, \enc_t(o_k)\bigr)}
-                 {\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{nat}}_k, \enc_t(o_k)\bigr)} .
+  \rho(k) = \frac{1}{W}\sum_{w=1}^{W}
+    \frac{\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{swap}}_{k,w}, \enc_t(o_{k,w})\bigr)}
+         {\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{nat}}_{k,w}, \enc_t(o_{k,w})\bigr)} ,
   \label{eq:ratio}
 \end{equation}
+the mean over the $W$ windows of the per-window ratio (a mean of ratios, not a ratio of mean
+errors, so windows with a small native error weigh heavily).
 The target in \cref{eq:ratio} is the native encoding of the true frame, so $\rho(k)$ also
-counts any bias that the map shares between all frames. Planning does not see that bias, since
-its goal is mapped too (\cref{sec:method:wm}). We therefore also report $\tilde\rho(k)$, the
+counts any bias that the map shares between all frames. Planning sees only the part of that
+bias that the predictor turns into a difference from the mapped goal (\cref{sec:method:wm}). We therefore also report $\tilde\rho(k)$, the
 same ratio with the swapped prediction compared with the mapped encoding of the true frame,
-$\mapf(\enc_s(o_k))$, which is the target the planner compares against \todo{needs a rollout
-rerun, \cref{sec:protocol:controls}}. H3 is read on both.
+$\mapf(\enc_s(o_k))$, which is the target the planner compares against, in a second rollout run with another window
+seed for \dinothree{} and \siglip{} on \pusht{} and \wall{} (control g). H3 is read on both.
 
 \paragraph{Action ranking.} Each rollout window gets $16$ candidate action sequences: the true
 one and $15$ copies with Gaussian noise of scale $0.1$ to $2.0$ in normalized action units.
 Each candidate is scored with the visual term of the cost \eqref{eq:cost} under the native
 and under the swapped encoder, the goal being encoded by the same encoder as the start, as in
-planning. We report the Spearman and Kendall correlations between the two rankings, the
+planning. The goal is the frame at the end of the window, so ranking uses a horizon of $10$
+world-model steps on \pusht{} (twice the planning horizon of $5$) and $9$ on \wall{}. We report the Spearman and Kendall correlations between the two rankings, the
 agreement on the best candidate (chance $1/16$), the normalized regret of the swapped choice
 under the native cost, and how often each side ranks the true actions first. Because planning
 adds a native proprioceptive term (\cref{eq:cost}), we also report ranking under the full cost
-and under the proprioceptive term alone \todo{rerun, \cref{sec:protocol:controls}}; the latter
+and under the proprioceptive term alone, in the same second run; the latter
 shows how much a task can be solved without the visual tokens.
 
 \paragraph{Geometric scores.} For every fitted map we compute, on the val split, the relative
@@ -144,7 +150,9 @@ residual $\Fro{\mapf(\X)-\Y}/\Fro{\Yc}$ over tokens, and, on frame vectors obtai
 the $196$ tokens, retrieval top-1 against the $1{,}000$ val frames (chance $10^{-3}$), mKNN with
 $k=10$~\cite{huh2024platonic} and linear CKA~\cite{kornblith2019cka}. Retrieval and residual
 depend on the map; mKNN and CKA are computed on the unmapped donor and recipient tokens and
-describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
+describe the donor. Linear CKA is the biased estimator on $1{,}000$ frame vectors, whose upward
+bias depends on the donor's width and spectrum, so CKA values are not comparable across donors
+of different width. RQ2 is analysed in \cref{sec:protocol:stats}.
 
 \paragraph{Readout tests.} Static heads trained on native tokens read the mapped tokens
 (\cref{tab:taxonomy}, static row):
@@ -161,8 +169,9 @@ describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
   \item \emph{Object masks, \pusht{} (coarse, in domain).} To compare geometry and function on
     the same frames with the same fitted maps, a linear probe for agent, block and background
     masks (rendered by the simulator) is trained on \dinotwo{} tokens of \pusht{} fit frames and
-    read on tokens mapped with the E1 \pusht{} maps \todo{to run,
-    \cref{sec:protocol:controls}}.
+    read on tokens mapped with the E1 \pusht{} maps ($3{,}000$ fit frames, $600$ val frames for the
+    weight decay, $1{,}000$ test frames). Retention is mapped mIoU over native mIoU on the two
+    object classes.
   \item \emph{Pose, \pusht{} (precise, in domain).} A linear ridge readout of agent position,
     block position and block angle (as cosine and sine) is trained on the flattened
     $196\times384$ \dinotwo{} tokens of $3{,}000$ \pusht{} frames (strength chosen on $600$
@@ -189,25 +198,28 @@ is not, so random at $t=1$ gets its own map. Canvas caches are deleted once thei
 This design came from two pilots on \pusht{} with C2F, $20$ episodes per $t$ on seeds $99$ to
 $102$, $t \in \{1,2,4,8,16\}$ (\cref{sec:protocol:history}). The first reused the $t=1$ map at
 every $t$; the second fitted one map per $t$. The second pilot chose per-$t$ maps and dropped
-$t=16$, which gained nothing over $t=8$. Its $16$ runs at $t\le8$ ($4$ values of $t$ times $4$
-seeds of $5$ episodes) are reused in the main C2F curve, so we report that curve twice: on all
-$50$ episodes and on seeds $103$ to $108$ alone ($30$ episodes that played no part in the
-choice). We report success against $t$ and against the fraction of pixels seen, per order. By
-the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=1$, about $0.50$
+$t=16$, which gained nothing over $t=8$.
+
+\paragraph{Viewpoints.} The S5 runs drew the random and C2F ($t\ge2$) viewpoints once per call
+with a fixed seed, so every start frame got the same glimpse sequence, which the audit of
+\cref{sec:protocol:history} found. The main random and C2F runs were repeated with viewpoints
+drawn per frame, seeded from the frame's pixels, on all $50$ episodes, with maps refitted on
+per-frame canvases, and only these are reported in the curves. The pilots were not repeated:
+they only guided the design and no pilot run enters the curves. The $t=8$ E2 floor predates the
+fix and is reported as such. C2F at $t=1$ (the full scene) and EG-C2F (deterministic given the frame) were not affected.
+By the definition of \cref{sec:method:canvas}, C2F sees $0.33$ of the pixels at $t=1$, about $0.50$
 at $t=2$ and $1.0$ from $t=5$, so H4 (\cref{sec:protocol:hypotheses}) can be met only at
 $t\le2$, where the canvas is close to a single low-resolution view of the whole frame.
 
-\paragraph{Closed loop.} In the closed-loop variant the planner runs MPC (capped at $5$ rounds,
-as in E0), and the canvas is not rebuilt: at each replanning round, new glimpses of the current
-observation are added to the canvas kept from earlier rounds, one canvas per episode. An
-accumulated canvas holds glimpses of several frames, so it follows neither the fresh-canvas
-distribution nor the per-$t$ one. The map, the number of glimpses per round and the episode
-count are fixed in the run configuration before any evaluation episode is planned, and the map
-is chosen on the planning-val block between two candidates: the per-$t$ map at the total
-glimpse count, and a map refitted on accumulated canvases from fit-split trajectories
-\todo{record the choice and its val numbers}. The goal is encoded with a fresh canvas, so the
-two sides of \cref{eq:cost} see different canvas distributions unless one map is fitted on both;
-we use the same map on both sides and report this asymmetry.
+\paragraph{Closed loop (specified, not run).} In the closed-loop variant the planner would run
+MPC (capped at $5$ rounds, as in E0) without rebuilding the canvas: at each replanning round, new
+glimpses of the current observation are added to the canvas kept from earlier rounds, one canvas
+per episode. An accumulated canvas holds glimpses of several frames, so it follows neither the
+fresh-canvas distribution nor the per-$t$ one, and the map would be chosen on the planning-val
+block between the per-$t$ map at the total glimpse count and a map refitted on accumulated
+canvases from fit-split trajectories. The runner is written (\texttt{pkw.run.e2\_closed}, phases
+\texttt{closed\_val} and \texttt{closed}), but we did not run it (about $69$ P100 GPU hours); it
+is future work (\cref{sec:future}).
 
 \subsection{E3: intuitive physics}
 \label{sec:protocol:e3}
@@ -224,17 +236,22 @@ rather than IntPhys~2, on which current models are close to chance~\cite{bordes2
 \paragraph{Splits.} IntPhys test labels are held by an evaluation server, and only the dev set
 is labelled. We split the dev set by matched set into a val half (context length $M$, which
 Garrido et al. choose per property, and the score aggregation) and a test half, run once.
-Maps are fitted on frames from IntPhys training clips, which are unlabelled and contain no
-impossible events \todo{confirm download size before starting; ask before any job over 1
-hour}.
+The plan fitted maps on IntPhys training clips, which are unlabelled and contain no
+impossible events. In practice only the dev set ($3$ GB) was downloaded, so maps are fitted
+on frames of three quarters of the val-half matched sets (labels unused), and their
+hyperparameters are chosen by token residual on the remaining quarter. The test half has $45$
+matched sets, $15$ per block.
 
 \paragraph{What is mapped.} Donor features (\dinothree{}, \siglip{}, \dinotwo{}) are mapped
 into the output space of the \vjepa{} encoder with the maps of \cref{sec:method:maps}. As in
 planning, both sides of the comparison go through the map: the context fed to the predictor
 and the encoded future frames it is compared with. Each \vjepa{} token covers a tubelet of two
-frames, so it carries motion within the tubelet, while an image donor sees one frame. We pair
-the donor's encoding of the first frame of each tubelet with the \vjepa{} token \todo{or the
-mean of the two frames; decide on val}. This handicap is measured by a second ceiling: native
+frames, so it carries motion within the tubelet, while an image donor sees one frame. The donor's
+token for a tubelet is either its encoding of the first frame or the mean over the two frames,
+chosen on the val half by the ridge map's token residual; the mean won for all three donors, by
+under $0.003$ in residual. Context length ($4$ frames) and the aggregation of window surprises
+into a movie score (maximum) were also chosen on the val half, by native accuracy, together with
+a frame step of $2$ and windows of $32$ frames (calibration run, \cref{sec:results:e3}). This handicap is measured by a second ceiling: native
 \vjepa{} on static tubelets (each frame duplicated), which is the best an image donor can reach
 through a map.
 
@@ -247,8 +264,11 @@ The floors of \cref{sec:method:maps} apply unchanged.
 \subsection{Controls added after review}
 \label{sec:protocol:controls}
 
-Each control below closes a reading of the results that the main runs cannot exclude. None
-has been run; each needs approval of its compute \todo{status per control}.
+Each control below closes a reading of the results that the main runs cannot exclude. All
+nine were run between 15 and 19 December 2026 (\cref{sec:protocol:history}); results are in
+\cref{sec:results:controls} unless another section is named. Controls on planning use $50$
+episodes (seeds $99$ to $108$) except the noise calibration and the cross-domain maps, which use
+$20$ (seeds $99$ to $102$), like the floors.
 \begin{enumerate}[label=(\alph*),leftmargin=*,itemsep=1pt]
   \item \textbf{Noise calibration.} Native tokens plus noise at each map's val relative
     residual, isotropic and drawn from the map's own residual covariance, planned on the same
@@ -260,10 +280,16 @@ has been run; each needs approval of its compute \todo{status per control}.
     Plato's Key~\cite{hazy2026platoskey}.
   \item \textbf{Donor-native ceiling.} A \dinowm{} predictor trained on one donor's own tokens
     for one task (the upper bound of the project plan), which separates ``the donor lacks the
-    state'' from ``the map loses it''. The donor-own pose readout covers part of this.
+    state'' from ``the map loses it''. The donor-own pose readout covers part of this. One
+    \dinowm{} epoch on \pusht{} takes about $25$ (\dinotwo{}) to $33$ (\dinothree{}) P100 hours,
+    and the released checkpoint was trained for many epochs, so the released model is not a fair
+    reference. We trained two predictors with the same budget of half an epoch ($61{,}929$
+    batches of $16$), one on \dinotwo{} tokens (the reference) and one on \dinothree{} tokens,
+    with the released configuration otherwise, and planned both on the E1 episodes.
   \item \textbf{Map trained through the world model.} A linear map trained with a loss on
-    predictor outputs or on the planning cost instead of token error. The pivot rule's
-    ``trained maps included'' otherwise covers only token-matching maps.
+    predictor outputs instead of token error (\texttt{wm\_linear}), for \dinothree{} and
+    \siglip{}. The pivot rule's ``trained maps included'' otherwise covers only token-matching
+    maps.
   \item \textbf{E2 low-resolution view and floor.} \dinotwo{} on frames downsampled to $128$
     pixels and resized back to $196$, which separates ``glimpses'' from ``low resolution'' at
     $t=1$; and a shuffled per-$t$ map as the E2 floor.
@@ -271,8 +297,10 @@ has been run; each needs approval of its compute \todo{status per control}.
   \item \textbf{Mapped-target rollouts and full-cost ranking}: $\tilde\rho(k)$, and ranking under
     the full and the proprioceptive cost (\cref{sec:protocol:e1}).
   \item \textbf{Same-domain geometric readout}: \pusht{} object masks with the E1 maps.
-  \item \textbf{Cross-domain maps}: ADE20K-fitted maps applied to the \pusht{} pose readout and
-    to \pusht{} planning, to test whether a map fitted outside the task transfers.
+  \item \textbf{Cross-domain maps}: \dinothree{} and \siglip{} rotation and ridge maps fitted
+    on $1{,}000$ ADE20K training images at the planning grid ($224$ pixels, $14\times14$),
+    applied to the \pusht{} pose readout and (\dinothree{} only) to \pusht{} and \wall{}
+    planning, to test whether a map fitted outside the task transfers.
 \end{enumerate}
 
 \subsection{Statistics}
@@ -282,13 +310,14 @@ Planning success rates are reported with $95\%$ Clopper--Pearson intervals, whic
 informative at $0/n$ and $n/n$ (the run logs also keep percentile bootstrap intervals over
 episodes). Retention is swapped success divided by native success on the same episodes, with
 a percentile bootstrap ($10{,}000$ resamples) over seed blocks of $5$ episodes, paired between
-the swapped and the native run; the paired difference in success is reported next to it,
-because the ratio is unstable when native success is low. Rollout and probe metrics are
+the swapped and the native run. Because the ratio is unstable when native success is low, the
+tables also give both success counts on the same episodes, from which the raw difference can be
+read; paired per-episode differences with intervals are not reported. Rollout and probe metrics are
 bootstrapped over windows, images or frames. Every number is given with its episode, window or
 image count.
 
-RQ2 is exploratory. With $8$ configurations per task, the $95\%$ interval of a Spearman
-correlation is roughly $\pm0.7$ wide, and pooling across donors confounds the geometric score
+RQ2 is exploratory. With $22$ configurations per task ($14$ without floors), the $95\%$ interval of a Spearman
+correlation is still wide ($[0.48, 0.90]$ around $0.76$ for retrieval on \pusht{}), and pooling across donors confounds the geometric score
 with donor identity. We report three views: the correlation within each donor across maps,
 the correlation pooled across tasks with a bootstrap over configurations, and the raw scatter.
 
@@ -322,7 +351,7 @@ encoder-specific.
 \subsection{Run history and design choices}
 \label{sec:protocol:history}
 
-The experiments ran on a shared cluster between 30 November and 4 December 2026, in blocks
+The experiments ran on a shared cluster between 30 November and 19 December 2026, in blocks
 that each needed an explicit approval of their GPU time. Several design choices were made
 between blocks, some of them after seeing evaluation results. \Cref{tab:history} lists them
 in order, with the reason for each and the data it was based on, so that every later run can be
@@ -331,7 +360,7 @@ are listed separately at the end.
 
 \begin{table}[tbp]
   \centering
-  \small
+  \footnotesize
   \caption{\textbf{Design choices in the order they were made.} ``Based on'' gives the data
     each choice looked at: the plan (before any run), val frames, or evaluation episodes
     (seeds $99$ to $108$). Choices based on evaluation episodes are repeated in
@@ -348,7 +377,7 @@ are listed separately at the end.
     1 Dec & Floors on $20$ episodes, real maps on $50$ & Floors only need to show they sit near zero & Plan \\
     1 Dec & Trained-map ablation (PCA-$k$, learned linear, MLP) for \dinothree{} and \siglip{} only & Compute; two main donors & Plan (commit \texttt{aae4031}) \\
     1 Dec & \pmaze{} reported as uninformative & A floor plans as well as the real maps & Evaluation \\
-    1 Dec & Segmentation readout on ADE20K added (\cref{sec:protocol:e1}) & Measure a geometric task with the same map types & Antoine, after E1 \\
+    1 Dec & Segmentation readout on ADE20K added (\cref{sec:protocol:e1}) & Measure a geometric task with the same map types & Author decision, after E1 \\
     2 Dec & MPC runs: \dinothree{} with ridge on \pusht{} and \wall{} & Best CEM retention; \pmaze{} uninformative & Evaluation \\
     2 Dec & E2 map type ridge instead of rotation & Rotation planned near zero on \pusht{} for every donor & Evaluation \\
     2 Dec & Pose readout on \pusht{} added & Test whether the native readout finds the pose in mapped tokens & After E1 \\
@@ -356,7 +385,12 @@ are listed separately at the end.
     2 Dec & E2 pilot 1: the $t=1$ map at every $t$ & Cheapest test of the E2 pipeline & Plan \\
     2 Dec & E2 pilot 2: one ridge map per $t$ & Pilot 1 lost success as $t$ grew; per-$t$ maps reached a similar val residual at every $t$ & Evaluation (seeds $99$ to $102$), val frames \\
     2 Dec & E2 main runs: per-$(\text{order},t)$ maps, $t\in\{1,2,4,8\}$, random $t{=}1$ with its own map, \pusht{} and \wall{}, $50$ episodes & Pilot 2 recovered success; $t=16$ added nothing; a random first glimpse is not the full scene & Evaluation (seeds $99$ to $102$) \\
-    3 Dec & E2 closed loop and E3 kept in the paper; controls of \cref{sec:protocol:controls} specified, not run & Review of this draft; cluster time allocated later & Antoine \\
+    3 Dec & E2 closed loop and E3 kept in the paper; controls of \cref{sec:protocol:controls} specified, not run & Review of this draft; cluster time allocated later & Author decision \\
+    15 Dec & Controls (a) to (i) and E3 run & Report text complete; cluster time allocated & Plan of \cref{sec:protocol:controls} \\
+    16 Dec & E3 targets layer-normed; frame step $2$, window $32$, context $4$, max aggregation & \vjepa{}'s training target is layer-normed; native accuracy on the val half & Val half \\
+    16 Dec & Ceiling at half an epoch for both predictors & One epoch exceeds the $36$-hour job limit; equal budget for reference and donor & Compute \\
+    17 Dec & \vjepa{} and E2 random and C2F ($t\ge2$) rerun & Audit: rotary grid of $16$ on a $14$-patch input; one viewpoint draw for every frame & Code audit \\
+    19 Dec & E2 closed loop dropped, listed as future work & About $69$ GPU hours for one variant & Author decision \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -375,11 +409,22 @@ some job reads; \vjepa{} feature caches were deleted once all its maps were fitt
 encode frames on the fly); E2 canvas caches are built, fitted and deleted one (order, $t$) at a
 time. The middle-layer sweep of the plan was cut to rollouts on \pusht{} for \dinothree{} and
 \siglip{} with rotation and ridge (layers $6$, $8$, $10$ and final, $2.3$ GPU hours, run on 7
-December); planning at middle layers was not run.
+December); one middle-layer configuration, \siglip{} layer $6$ with ridge, was planned with the
+controls.
 
 \paragraph{Checks before E2.} Before any E2 job, the real-weight tests of the canvas builder
 were run: at $t=1$ the canvas equals the E1 \canvit{} donor, and the released ADE20K canvas
 probe that steers EG-C2F loads.
+
+\paragraph{Audit.} On 17 December an external code audit of the repository found two bugs that
+changed reported numbers. (1) \vjepa{} was run at $224$ pixels with the checkpoint's rotary grid
+of $16$ patches per row (\cref{sec:method:donors}). (2) The E2 canvas encoder drew one random
+and C2F viewpoint sequence for every frame (\cref{sec:method:canvas}). Both were fixed, the old
+outputs were moved aside so that no cached result was reused, and every affected run was
+repeated ($35$ GPU hours, \cref{sec:protocol:compute}); all numbers in this paper come from the
+reruns. The audit also changed how pooled RQ2 correlations are computed (on retention rather than
+success, \cref{sec:results:rq2}) and how floor retention is paired with native runs (on the
+shared seeds only).
 
 \paragraph{Failures that changed no number.} Three bugs cost runs and were fixed before the
 runs were repeated; none affects a reported number. (1) Concurrent feature-caching jobs shared
@@ -400,14 +445,17 @@ it, and we do not use them to compare the alternatives the choice ruled out.
   \item \dinothree{} with ridge as the one MPC configuration, from the same table.
   \item Dropping \pmaze{} from the MPC runs and from E2, because a floor succeeded there in E1.
   \item Per-$t$ maps instead of the $t=1$ map, the $t$ grid, and dropping $t=16$, from the two
-    E2 pilots on seeds $99$ to $102$; $16$ pilot runs are reused in the main C2F curve
-    (\cref{sec:protocol:e2}).
+    E2 pilots on seeds $99$ to $102$ (\cref{sec:protocol:e2}). The pilot runs themselves are not
+    reused: the reported curves were rerun with per-frame viewpoints.
 \end{enumerate}
 The restriction of the trained-map ablation to \dinothree{} and \siglip{} was written in the run
 configuration before any E1 result (commit \texttt{aae4031}) and is not in this list.
 
 \paragraph{Other deviations.}
 \begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item \textbf{Rotation plus scale.} Counting only Procrustes, not PCA-$k$, as ``rotation plus
+    scale'' in H1 was decided on 9 December, after the E1 results; the plan listed both
+    (\cref{sec:results:e1} gives both readings).
   \item \textbf{Informative tasks.} \pmaze{} turned out to be solvable by a floor, so H1's ``two
     of three tasks'' means in practice ``both informative tasks'' (\pusht{} and \wall{}). The
     threshold is unchanged, but the task set changed after results, and under the literal rule
@@ -418,8 +466,11 @@ configuration before any E1 result (commit \texttt{aae4031}) and is not in this 
     plan; all donors were matched to it without resizing.
   \item \textbf{Added tests.} The segmentation and pose readouts were not in the plan; they were
     added after the first E1 results to measure the geometric side with the same map types.
-  \item \textbf{Upper bound.} The plan's retrained-predictor upper bound has not been run; it is
-    control (c) in \cref{sec:protocol:controls}.
+  \item \textbf{Upper bound.} The plan's retrained-predictor upper bound (control (c)) was run
+    for \dinothree{} on \pusht{} only, at half an epoch for both predictors.
+  \item \textbf{E2 closed loop.} Specified and coded but not run (\cref{sec:future}).
+  \item \textbf{E3 data.} Maps were fitted on IntPhys dev frames of the val half, not on training
+    clips (\cref{sec:protocol:e3}).
 \end{itemize}
 
 \subsection{Compute}
@@ -434,4 +485,9 @@ $0.8$; E1 first block (rotation, ridge and floors for two donors) $44.9$; segmen
 readouts $0.8$; more donors (\vjepa{}, \canvit{}) $19.5$; trained-map ablation $40.4$; rollouts
 $8.2$; MPC $8.9$; E2 pilots $6.3$ and $6.0$; E2 orders $50.2$; and, on 7 December, the
 retrained pose readout $0.7$ and middle-layer rollouts $2.3$. E0 is not included
-(\texttt{docs/EXPERIMENTS.md} gives its time per episode).
+(\texttt{docs/EXPERIMENTS.md} gives its time per episode). From 15 to 20 December the controls,
+E3 and the audit reruns used $104.4$ GPU hours of wall time on the GPUs that ran them ($49.2$ on
+P100s and $55.2$ on 3090s; Slurm accounting, \texttt{data/audit/gpu\_hours.csv}): planning
+controls (E1 and E2, cross-domain maps included) $33.5$, the two half-epoch predictors $29.1$, E3 with its
+calibration and smoke tests $4.4$, the audit reruns $35.4$, and readouts, rollouts and
+preparation jobs the rest.

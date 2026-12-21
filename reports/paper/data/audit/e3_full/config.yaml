@@ -1,0 +1,19 @@
+dino_wm_sha: 0a9492fa12044b852ae9e001cc74604b79c8bb0c
+donors:
+- dinov3
+- siglip2
+- dinov2
+exp: e3_intphys
+frame_step: 2
+git_sha: 8e16e66241dc16a9612b0c5d0111856422bd637f
+key: c8920ebad1
+maps:
+- procrustes
+- ridge
+- random_orthogonal
+- shuffled_procrustes
+max_sets: null
+run_id: intphys_s0_20261216-161452
+seed: 0
+stride: 4
+window: 32

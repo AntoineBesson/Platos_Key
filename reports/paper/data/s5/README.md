@@ -13,7 +13,8 @@ Reference copies of every file are on Antoine's PC at C:\tmp\pkw_results_2026120
 Notes:
 - PointMaze is uninformative for planning: the shuffled floor succeeds there.
 - GPU hours per phase (P100-equivalent where mixed): smoke 0.8, E1 week-3 44.9, probes ~0.77, more_donors 19.5, E2 pilots ~6.3 + 6.0, rollouts all_maps 8.2, map_ablation 40.4, mpc_best 8.9, E2 orders 50.2.
-- Not run: middle-layer rollouts, pose probe --mapped-own, the report-review controls (paper section 4.7).
+- Not run as of 7 Dec morning: middle-layer rollouts, pose probe --mapped-own (both added below, 7 Dec evening); the report-review controls (paper section 4.7) were run from 15 Dec.
+- Audit, 17 Dec 2026: every vjepa2 row (e1_plan, e1_rollout) is invalid (RoPE grid of 16 on a 14 x 14 input); e2_glimpse random and c2f t >= 2 rows used one fixed viewpoint sequence for every start frame; in e2_glimpse_summary.csv the wall random t = 2 geo_val_residual equals the pusht one to 16 digits and needs checking against the PC copy.
 
 Added 7 Dec evening:
 - e1_state_probe_mapped_own.csv: PushT pose probe with a readout retrained on each map's output (job 1140068, 0.7 GPU h, seed 0, 1000 test frames). Full metrics.json on the PC: results/e1_state_probe/pusht_s0_20261207-165224/ (rows named <encoder>/<map>/retrained_probe).

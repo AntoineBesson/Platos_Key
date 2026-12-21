@@ -61,8 +61,11 @@ class PixelsRecorder:
 
     def summary(self) -> dict:
         def mean(k):
-            v = [c[k] for c in self.calls if c[k] is not None]
-            return sum(v) / len(v) if v else None
+            # Weighted by frames per call (audit BUG-02): a batch-1 start encode and a batch-5
+            # goal encode then count each frame once, not each call once.
+            v = [(c[k], c["batch"]) for c in self.calls if c[k] is not None]
+            n = sum(b for _, b in v)
+            return sum(x * b for x, b in v) / n if n else None
 
         return {
             "n_encode_calls": len(self.calls),
@@ -122,6 +125,13 @@ def glimpse_job(
         job["map_fit"] = "per_t"
     if map_fit == "accumulated":
         job["map_fit"] = "accumulated"
+    # Audit BUG-02 (17 Dec 2026): random and C2F viewpoints are now drawn per frame. Their key
+    # changes so the S5 runs (one shared draw per call) are not taken for these; the full-scene
+    # first glimpse (C2F t = 1) and EG-C2F are deterministic, so their keys stay.
+    from pkw.run.common import RANDOM_VIEWPOINT_ORDERS
+
+    if order in RANDOM_VIEWPOINT_ORDERS and not (order == "c2f" and int(n_glimpses) == 1):
+        job["viewpoints"] = "per_frame"
     job["key"] = job_key(job)
     return job
 

@@ -192,7 +192,11 @@ def get_map(
     path = map_path(env, donor, layer, map_name, maps_root)
     if path.exists() and not refit:
         ck = torch.load(path, map_location="cpu", weights_only=False)
-        return load_any_map(ck["state"]), ck["meta"]
+        if donor == "vjepa2" and ck["meta"].get("model_id") != MODEL_IDS["vjepa2"]:
+            # Audit BUG-01: an S5 V-JEPA 2 map was fitted on tokens with the wrong RoPE grid.
+            log.warning("%s was fitted on the S5 V-JEPA 2 cache (RoPE bug); refitting", path)
+        else:
+            return load_any_map(ck["state"]), ck["meta"]
     if map_name == "wm_linear":  # control (d): needs the world model, fitted by pkw.run.wm_map
         raise FileNotFoundError(
             f"{path} missing: train it with `python -m pkw.run.wm_map --task {env} "
@@ -237,6 +241,7 @@ def get_map(
     meta = {
         "env": env,
         "donor": donor,
+        "model_id": MODEL_IDS.get(donor, donor),
         "layer": layer,
         "map": map_name,
         "seed": seed,

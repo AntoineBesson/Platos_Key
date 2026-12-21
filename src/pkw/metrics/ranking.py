@@ -33,7 +33,8 @@ def action_ranking(cost: Tensor, cost_ref: Tensor, n_boot: int = 2000, seed: int
       spearman, kendall: rank agreement (1 same order, -1 reversed, 0 unrelated),
       top1_agree: both pick the same best candidate (chance 1 / K),
       regret: reference cost of the candidate `cost` picks, normalised per episode to
-              (picked - best) / (worst - best); 0 is perfect, 0.5 is a random pick,
+              (picked - best) / (worst - best); 0 is perfect; a random pick scores the mean
+              normalised cost (0.5 only for symmetric cost spreads),
     plus a bootstrap interval over episodes for spearman and the counts E and K.
     """
     cost = torch.as_tensor(cost, dtype=torch.float64)
@@ -43,19 +44,26 @@ def action_ranking(cost: Tensor, cost_ref: Tensor, n_boot: int = 2000, seed: int
     E, K = cost.shape
     rho = spearman(cost, cost_ref)
     tau = kendall_tau(cost, cost_ref)
-    pick = cost.argmin(1)
     best = cost_ref.min(1).values
     worst = cost_ref.max(1).values
-    picked = cost_ref.gather(1, pick[:, None]).squeeze(1)
     span = worst - best
-    regret = torch.where(span > 0, (picked - best) / span.clamp_min(1e-300), torch.zeros_like(span))
-    agree = (picked == best).double()
+    # Audit BUG-05: argmin breaks ties toward candidate 0, which E1 always fills with the true
+    # actions, so a constant (collapsed) cost scored top-1 = 1. Ties now share the pick: the
+    # metrics average over every candidate tied at the minimum of ``cost``. An episode whose
+    # reference cost is constant has no best candidate and is left out (NaN).
+    tied = (cost == cost.min(1, keepdim=True).values).double()  # [E, K]
+    w = tied / tied.sum(1, keepdim=True)
+    is_best = (cost_ref == best[:, None]).double()
+    norm = (cost_ref - best[:, None]) / span.clamp_min(1e-300)[:, None]
+    valid = span > 0
+    regret = torch.where(valid, (w * norm).sum(1), torch.nan)
+    agree = torch.where(valid, (w * is_best).sum(1), torch.nan)
     return {
         "spearman": float(torch.nanmean(rho)),
         "spearman_ci": bootstrap_ci(rho, n_boot=n_boot, seed=seed),
         "kendall": float(torch.nanmean(tau)),
-        "top1_agree": float(agree.mean()),
-        "regret": float(regret.mean()),
+        "top1_agree": float(torch.nanmean(agree)),
+        "regret": float(torch.nanmean(regret)),
         "episodes": E,
         "candidates": K,
         "chance_top1": 1 / K,

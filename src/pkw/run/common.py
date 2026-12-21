@@ -28,7 +28,9 @@ MODEL_IDS = {
     "dinov2": "dinov2_vits14",
     "dinov3": "dinov3_vitb16",
     "siglip2": "siglip2_vitb16",
-    "vjepa2": "vjepa2_vitl16",
+    # _r14: RoPE on the 14 x 14 input grid (audit BUG-01, 17 Dec 2026); the S5 caches under
+    # vjepa2_vitl16 used the checkpoint's 16-token rows and must not be reused.
+    "vjepa2": "vjepa2_vitl16_r14",
     "canvit": "canvit_vitb16",
 }
 RECIPIENT = "dinov2"
@@ -37,7 +39,11 @@ RECIPIENT = "dinov2"
 PLANNING_VAL_SEEDS = (200, 201, 202, 203)
 
 FULL_SCENE_FIRST = ("c2f", "eg_c2f")  # orders whose first glimpse is the whole scene
-_CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)$")
+_CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)(_pf)?$")
+# Orders whose viewpoints are random draws (audit BUG-02): their canvases are now drawn per frame
+# (``GlimpseCanvas(viewpoints="per_frame")``) and cached under a ``_pf`` name, so the S5 caches
+# and maps (one shared draw per batch) are never reused for them. EG-C2F is deterministic.
+RANDOM_VIEWPOINT_ORDERS = ("c2f", "random")
 
 
 def canvas_donor(order: str, n_glimpses: int) -> str:
@@ -46,7 +52,17 @@ def canvas_donor(order: str, n_glimpses: int) -> str:
     scene, i.e. S1's CanViT donor; one random glimpse is not."""
     if int(n_glimpses) == 1 and order in FULL_SCENE_FIRST:
         return "canvit"
-    return f"canvit_{order}_t{int(n_glimpses)}"
+    suffix = "_pf" if order in RANDOM_VIEWPOINT_ORDERS else ""
+    return f"canvit_{order}_t{int(n_glimpses)}{suffix}"
+
+
+def canvas_viewpoints(name: str) -> str:
+    """``per_frame`` for a ``_pf`` canvas donor (or EG-C2F, where it makes no difference),
+    ``shared`` for an S5 random/C2F canvas name."""
+    m = _CANVAS_DONOR.match(name)
+    if m and m.group(1) in RANDOM_VIEWPOINT_ORDERS and not m.group(3):
+        return "shared"
+    return "per_frame"
 
 
 def parse_canvas_donor(name: str) -> tuple[str, int] | None:

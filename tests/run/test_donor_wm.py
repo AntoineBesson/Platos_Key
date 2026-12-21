@@ -48,6 +48,7 @@ def test_own_wm_plans_with_its_own_checkpoint(tmp_path):
 
 def test_train_overrides_compose_with_dino_wm_train_config(tmp_path, dinowm_setup):
     """The overrides are valid for DINO-WM's own conf/train.yaml and instantiate our encoder."""
+    pytest.importorskip("hydra", reason="hydra comes with the wm extra")
     import hydra
     from hydra import compose, initialize_config_dir
     from omegaconf import OmegaConf

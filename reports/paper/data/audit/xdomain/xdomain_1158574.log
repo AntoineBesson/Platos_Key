@@ -1,0 +1,71 @@
+1c81845 tests: skip the mask rasterizer tests without shapely (CI has no wm extra)
+Tesla P100-PCIE-16GB, 16384 MiB
+Using cache found in /home/infres/abesson-24/.cache/torch/hub/facebookresearch_dinov2_main
+/home/infres/abesson-24/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/home/infres/abesson-24/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/home/infres/abesson-24/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+2026-12-15 22:12:51,415 dinov2 using MLP layer as FFN
+2026-12-15 22:12:57,134 httpx2 HTTP Request: GET https://huggingface.co/api/models/facebook/dinov3-vitb16-pretrain-lvd1689m "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/211 [00:00<?, ?it/s]Loading weights:  84%|████████▍ | 178/211 [00:00<00:00, 1776.70it/s]Loading weights: 100%|██████████| 211/211 [00:00<00:00, 1746.40it/s]
+2026-12-15 22:13:04,886 httpx2 HTTP Request: GET https://huggingface.co/api/models/google/siglip2-base-patch16-224/revision/main "HTTP/1.1 200 OK"
+Loading weights:   0%|          | 0/208 [00:00<?, ?it/s]Loading weights:  48%|████▊     | 99/208 [00:00<00:00, 888.55it/s]Loading weights:  90%|█████████ | 188/208 [00:00<00:00, 690.62it/s]Loading weights: 100%|██████████| 208/208 [00:00<00:00, 762.64it/s]
+[transformers] [1mSiglipVisionModel LOAD REPORT[0m from: google/siglip2-base-patch16-224
+Key                                                          | Status     |  | 
+-------------------------------------------------------------+------------+--+-
+text_model.encoder.layers.{0...11}.layer_norm1.weight        | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.q_proj.weight   | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.k_proj.bias     | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.mlp.fc1.bias              | UNEXPECTED |  | 
+logit_scale                                                  | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.k_proj.weight   | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.mlp.fc1.weight            | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.out_proj.weight | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.mlp.fc2.weight            | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.layer_norm1.bias          | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.v_proj.bias     | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.layer_norm2.bias          | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.layer_norm2.weight        | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.v_proj.weight   | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.mlp.fc2.bias              | UNEXPECTED |  | 
+text_model.final_layer_norm.weight                           | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.q_proj.bias     | UNEXPECTED |  | 
+text_model.encoder.layers.{0...11}.self_attn.out_proj.bias   | UNEXPECTED |  | 
+text_model.final_layer_norm.bias                             | UNEXPECTED |  | 
+text_model.head.weight                                       | UNEXPECTED |  | 
+text_model.embeddings.position_embedding.weight              | UNEXPECTED |  | 
+text_model.embeddings.token_embedding.weight                 | UNEXPECTED |  | 
+text_model.head.bias                                         | UNEXPECTED |  | 
+logit_bias                                                   | UNEXPECTED |  | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+2026-12-15 22:14:40,253 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/pusht/dinov3_L-1_procrustes@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/wall/dinov3_L-1_procrustes@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/pusht/dinov3_L-1_ridge@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/wall/dinov3_L-1_ridge@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/pusht/siglip2_L-1_procrustes@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/wall/siglip2_L-1_procrustes@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/pusht/siglip2_L-1_ridge@ade20k.pt
+2026-12-15 22:14:40,255 pkw.run.xdomain saved /home/infres/abesson-24/pkw/results/maps/wall/siglip2_L-1_ridge@ade20k.pt
+{
+  "dinov3/procrustes": {
+    "ade20k_val_residual": 0.7889783419177211,
+    "ade20k_retrieval": 1.0
+  },
+  "dinov3/ridge": {
+    "ade20k_val_residual": 0.6513387454376138,
+    "ade20k_retrieval": 1.0
+  },
+  "siglip2/procrustes": {
+    "ade20k_val_residual": 1.0284291023050267,
+    "ade20k_retrieval": 0.9866666666666667
+  },
+  "siglip2/ridge": {
+    "ade20k_val_residual": 0.7832680564916394,
+    "ade20k_retrieval": 0.9666666666666667
+  }
+}
+JOB_OK

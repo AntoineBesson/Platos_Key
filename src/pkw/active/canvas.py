@@ -14,6 +14,11 @@ every frame).
 
 - ``incremental=False``: every ``encode`` call starts a fresh canvas and takes ``n_glimpses``
   glimpses; the order is re-seeded each call, so the same frames give the same tokens.
+  With ``viewpoints="per_frame"`` (the default since the 17 Dec 2026 audit, BUG-02) each scene's
+  C2F tile order and random viewpoints come from a generator seeded by its own pixels and the
+  glimpse seed: a frame gets the same glimpses whatever batch or slot it is encoded in, and
+  different frames get independent draws. ``"shared"`` is the S5 behaviour (one generator per
+  batch, seeded each call), which gave every batch-1 frame the same viewpoints.
 - ``incremental=True``: the canvas is kept across calls; each call adds ``n_glimpses`` glimpses
   of the frames it is given (the current MPC observation), continuing the order (C2F moves on to
   the next tiles and wraps to the full scene after its last level). ``reset()`` clears it between
@@ -27,6 +32,7 @@ glimpses of an earlier frame do not show the current one. ``glimpse_log`` record
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 
 import torch
@@ -57,6 +63,19 @@ class CanvasStep:
     log: list[GlimpseRecord] = field(default_factory=list)
 
 
+VIEWPOINTS = ("per_frame", "shared")
+
+
+def frame_seeds(frames: Tensor, seed: int) -> list[int]:
+    """One 63-bit seed per frame from its pixels and ``seed`` (batch- and slot-independent)."""
+    x = frames.detach().cpu().contiguous()
+    out = []
+    for f in x:
+        h = hashlib.blake2b(f.numpy().tobytes(), digest_size=8, key=str(int(seed)).encode())
+        out.append(int.from_bytes(h.digest(), "little") & ((1 << 63) - 1))
+    return out
+
+
 class GlimpseCanvas:
     """Recurrent CanViT canvas for a batch of scenes, filled glimpse by glimpse.
 
@@ -71,9 +90,13 @@ class GlimpseCanvas:
         seed: int = 0,
         max_level: int = 2,
         canvas_logits=None,
+        viewpoints: str = "per_frame",
     ):
         if order not in ORDERS:
             raise ValueError(f"unknown glimpse order {order!r}; choose from {ORDERS}")
+        if viewpoints not in VIEWPOINTS:
+            raise ValueError(f"viewpoints must be one of {VIEWPOINTS}")
+        self.viewpoints = viewpoints
         self.encoder = encoder
         self.order_name = order
         self.seed = seed
@@ -97,9 +120,11 @@ class GlimpseCanvas:
         self.state = self.order = self.coverage = self._frames = self._scene = None
         self.log, self.t, self.n_frames = [], 0, 0
 
-    def _start(self, b: int) -> None:
+    def _start(self, frames: Tensor) -> None:
         enc = self.encoder
+        b = int(frames.shape[0])
         self.state = enc.init_state(b)
+        seeds = frame_seeds(frames, self.seed) if self.viewpoints == "per_frame" else None
         self.order = GlimpseOrder(
             self.order_name,
             b,
@@ -107,13 +132,14 @@ class GlimpseCanvas:
             max_level=self.max_level,
             canvas_logits=self.canvas_logits,
             grid=enc.grid[0],
+            sample_seeds=seeds,
         )
 
     def observe(self, frames: Tensor) -> None:
         """Set the frames the next glimpses look at ([B, 3, H, W] uint8)."""
         enc = self.encoder
         if self.state is None:
-            self._start(frames.shape[0])
+            self._start(frames)
         elif frames.shape[0] != self.batch:
             raise ValueError(f"batch changed from {self.batch} to {frames.shape[0]}; call reset()")
         if self._frames is not None and torch.equal(frames.cpu(), self._frames):
@@ -199,7 +225,8 @@ class GlimpseEncoder:
         self.dim = enc.dim
         self.grid = enc.grid
         mode = "inc" if incremental else "fresh"
-        self.name = f"{enc.model_id}:{canvas.order_name}:t{n_glimpses}:{mode}:seed{canvas.seed}"
+        vp = "" if canvas.viewpoints == "shared" else ":pf"
+        self.name = f"{enc.model_id}:{canvas.order_name}:t{n_glimpses}:{mode}:seed{canvas.seed}{vp}"
         self.pixels_seen: Tensor | None = None
         self.coverage: Tensor | None = None
 
@@ -258,6 +285,7 @@ def build_canvas_encoder(
     probe=None,
     probe_repo: str | None = None,
     max_level: int = 2,
+    viewpoints: str = "per_frame",
     **encoder_kwargs,
 ) -> GlimpseEncoder:
     """CanViT-B glimpse encoder for E2 (S5's entry point).
@@ -277,5 +305,12 @@ def build_canvas_encoder(
 
             probe = SegmentationProbe.from_pretrained(probe_repo or released_probe_repo())
         logits = probe_logits(probe, encoder.device)
-    canvas = GlimpseCanvas(encoder, order, seed=seed, max_level=max_level, canvas_logits=logits)
+    canvas = GlimpseCanvas(
+        encoder,
+        order,
+        seed=seed,
+        max_level=max_level,
+        canvas_logits=logits,
+        viewpoints=viewpoints,
+    )
     return GlimpseEncoder(canvas, n_glimpses, incremental=incremental)

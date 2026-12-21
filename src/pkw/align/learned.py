@@ -44,7 +44,10 @@ class _Trained:
         d_t = Y.shape[1]
         self.mu_x, self.sd_x = _moments(X)
         self.mu_y, self.sd_y = _moments(Y)
-        with torch.random.fork_rng(devices=[]):  # seeded init without touching the global RNG
+        # Seeded init without touching the global RNG; fork the CUDA RNG too, since
+        # manual_seed reseeds it (audit BUG-10).
+        cuda_devs = [dev.index or 0] if dev.type == "cuda" else []
+        with torch.random.fork_rng(devices=cuda_devs):
             torch.manual_seed(self.seed)
             self.net = self._build(d_s, d_t).to(dev)
         opt = torch.optim.Adam(self.net.parameters(), lr=self.lr, weight_decay=self.weight_decay)
@@ -68,7 +71,10 @@ class _Trained:
             losses.append(tot / n)
             if val is not None:
                 self.net.eval()
-                val_res.append(_rel_residual(self(val[0]), val[1]))
+                pred = torch.cat(  # chunked, so a large val set never sits on the GPU whole
+                    [self(val[0][i : i + 65_536]).cpu() for i in range(0, len(val[0]), 65_536)]
+                )
+                val_res.append(_rel_residual(pred, val[1]))
                 self.net.train()
         self.diag.update({"final_train_mse_std": losses[-1], "n_fit": n})
         if val is not None:

@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true  # third_party/dino_wm: else the 9 VWorldModel tests skip (audit BUG-08)
       - uses: astral-sh/setup-uv@v5
       - name: Install
         run: uv sync --extra cpu

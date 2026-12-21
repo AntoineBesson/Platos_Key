@@ -137,3 +137,53 @@ def test_non_square_frames(enc):
     # the 240 px center crop; 120 px quadrants sampled by 32 px glimpses: density (32 / 120)^2
     assert torch.allclose(ge.pixels_seen, torch.tensor([(32 / 120) ** 2]))
     assert torch.allclose(ge.coverage, torch.ones(1))
+
+
+# -- audit BUG-02 (17 Dec 2026): per-frame viewpoints ------------------------------------------
+
+
+@pytest.mark.parametrize("order", ["c2f", "random"])
+def test_per_frame_viewpoints_do_not_depend_on_batch_or_slot(enc, order):
+    """A frame gets the same glimpses alone, in slot 0 or in slot 2 of a batch."""
+    x = frames(3, seed=1)
+    e = _build(enc, order, 4)
+    whole = e.encode(x, [-1])[-1].tokens
+    for i in range(3):
+        alone = e.encode(x[i : i + 1], [-1])[-1].tokens
+        torch.testing.assert_close(alone[0], whole[i], atol=1e-5, rtol=1e-5)
+    flipped = e.encode(x.flip(0), [-1])[-1].tokens
+    torch.testing.assert_close(flipped.flip(0), whole, atol=1e-5, rtol=1e-5)
+
+
+@pytest.mark.parametrize("order", ["c2f", "random"])
+def test_per_frame_viewpoints_differ_between_frames(order):
+    """Different frames draw different viewpoints (S5's shared draw gave all the same)."""
+    from pkw.active.canvas import frame_seeds
+    from pkw.active.orders import GlimpseOrder
+
+    x = frames(8, seed=2)
+    seeds = frame_seeds(x, 0)
+    assert len(set(seeds)) == 8 and frame_seeds(x, 0) == seeds and frame_seeds(x, 1) != seeds
+    o = GlimpseOrder(order, 8, sample_seeds=seeds)
+    boxes = [torch.cat([c, s[:, None]], 1) for c, s in (o.next() for _ in range(3))]
+    rows = {tuple(torch.cat([b[i] for b in boxes]).tolist()) for i in range(8)}
+    assert len(rows) > 1
+    single = GlimpseOrder(order, 1, sample_seeds=seeds[3:4])
+    first = [torch.cat([c, s[:, None]], 1) for c, s in (single.next() for _ in range(3))]
+    torch.testing.assert_close(torch.cat([b[0] for b in first]), torch.cat([b[3] for b in boxes]))
+
+
+def test_shared_viewpoints_keep_the_s5_behaviour(enc):
+    """viewpoints='shared' reproduces S5: two different frames encoded alone see the same
+    viewpoints; per_frame gives them different ones."""
+    from pkw.active import build_canvas_encoder
+
+    x = frames(2, seed=3)
+
+    def boxes(vp, i):
+        e = build_canvas_encoder("random", 2, encoder=enc, viewpoints=vp)
+        e.encode(x[i : i + 1], [-1])
+        return [tuple(r.boxes.flatten().tolist()) for r in e.glimpse_log]
+
+    assert boxes("shared", 0) == boxes("shared", 1)
+    assert boxes("per_frame", 0) != boxes("per_frame", 1)
