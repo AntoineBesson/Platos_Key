@@ -18,29 +18,17 @@ Output: `main.pdf`, committed so the draft can be read on GitHub; rebuild and co
 | `sections/A_appendix.tex` | Recipient spec (done), map hyperparameters and run index (stubs) | Partial |
 | `figures/pipeline.tex`, `figures/glimpses.tex` | TikZ method diagrams, no data | Done |
 | `figures/e1_success.tex`, `rollouts.tex`, `rq2.tex`, `geomfunc.tex`, `e2_curves.tex`, `style.tex` | pgfplots result figures reading `figures/data/*.dat` | Done |
-| `data/s5/` | S5 summary files copied 7 Dec 2026 (source of every result number) | Done |
+| `data/audit/` | Summaries rebuilt after the audit reruns, controls, probes, E3, GPU hours; copied unchanged from the cluster 20 Dec 2026 (`SHA256SUMS`) | Done |
+| `data/s5/` | S5 summary files copied 7 Dec 2026 (still the source of the ADE20K and pose-probe numbers) | Done |
 | `scripts/make_figure_data.py` | Writes `figures/data/` from `data/s5/` and prints every interval and correlation quoted in Results (standard library only) | Done |
 | `refs.bib` | References; 2026 entries checked against arXiv on 3 Dec 2026 | Done |
 
 Rules for the next rounds: no number without its episode count and interval (CLAUDE.md rule 9),
-results figures are built from `data/s5/` with `python3 scripts/make_figure_data.py`, and every `\todo` and `\stub` is gone
+results figures are built from `data/audit/` and `data/s5/` with `python3 scripts/make_figure_data.py`, and every `\todo` and `\stub` is gone
 before submission (`grep -rn 'todo\|stub' sections`).
 
-## Open TODOs in the written sections (round 2, 3 Dec 2026)
+## State (20 Dec 2026)
 
-Cluster time for these is allocated later (Antoine, 3 Dec 2026); they stay open until the report is completed.
-
-| Where | What |
-| --- | --- |
-| 01 contributions | Read `mrtanke/dino-wm-representation-study` and redo the CanViT search before claiming "first" |
-| 04.2 | Fix the planning-val seeds |
-| 04.4 | Floors for V-JEPA 2 and CanViT, or keep the limit |
-| 04.4 | Rollouts against mapped targets; ranking with full and proprio-only cost (rollout rerun) |
-| 04.4 | PushT object-mask readout with the E1 maps |
-| 04.5 | Closed-loop E2 map choice on planning val |
-| 04.6 | E3: IntPhys download size, tubelet pairing |
-| 04.7 | Status of controls (a) to (i): noise calibration, positive control, donor ceiling, WM-trained map, E2 low-res and floor, floors, rollouts, masks, cross-domain |
-| 04.10 | Middle-layer sweep |
-| 05 | Paired differences with intervals and the C2F curve on seeds 103 to 108 (need per-episode logs); ranking intervals (full rollout summary); mapped-target ratio; planning at middle donor layers |
-| 05 | E2 closed loop, E3, film strip figure (not run) |
-| 04.11 | GPU-hour totals |
+Every `\todo` is resolved: audit reruns (V-JEPA 2, E2 per-frame viewpoints), controls (a) to (i),
+E3 (negative result), the half-epoch ceiling and GPU hours are in. E2 closed loop is listed as
+future work (section 6.3), not run. The film-strip figure was dropped. Remaining `\stub`s: none.

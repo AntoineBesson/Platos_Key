@@ -1,0 +1,6 @@
+{
+  "seconds_per_batch": 0.7223159125697851,
+  "batches_per_epoch": 123858,
+  "hours_per_epoch": 24.85127897196346,
+  "batches_timed": 61929
+}

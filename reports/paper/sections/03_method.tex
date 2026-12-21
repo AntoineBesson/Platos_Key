@@ -133,12 +133,11 @@ Two donors see the frame under conditions that differ from their training, and t
 are read with that in mind. \vjepa{} encodes clips in tubelets of two frames; we feed each frame
 duplicated as a static two-frame clip at $224$ pixels (the checkpoint was trained on $256$-pixel
 video), which is out of distribution for a video model but gives every donor exactly one
-observation per encoding. Our S5 runs did not reset the model's rotary position grid, which the
-checkpoint fixes at $256/16=16$ patches per row: on the $14\times14$ grid of a $224$-pixel input,
-$182$ of the $196$ patches therefore received wrong row and column coordinates in every layer.
-All \vjepa{} donor numbers in this report come from these sheared encodings and are invalid
-until rerun (\cref{sec:results:vjepa-caveat}).\todo{rerun \vjepa{} with a $14$-patch rotary
-grid} \canvit{}'s first glimpse sees the whole $224$-pixel frame at $128$
+observation per encoding. Our first runs did not reset the model's rotary position grid, which
+the checkpoint fixes at $256/16=16$ patches per row: on the $14\times14$ grid of a $224$-pixel
+input, $182$ of the $196$ patches received wrong row and column coordinates in every layer. An
+audit found the bug (\cref{sec:protocol:history}); every \vjepa{} map, planning run and rollout
+was repeated with a $14$-patch grid, and only those reruns are reported. \canvit{}'s first glimpse sees the whole $224$-pixel frame at $128$
 pixels, so a comparison of \canvit{} at $t=1$ with \dinothree{} at $224$ pixels is confounded by
 resolution (\cref{sec:protocol:controls}).
 
@@ -237,16 +236,13 @@ order in which the glimpses were taken. We use the three orders of the \canvit{}
     synthetic \pusht{} and \wall{} frames this semantic probe is out of domain, so its entropy
     may say little about where the task-relevant objects are, and EG-C2F may behave like C2F
     for that reason.
-  \item \emph{Random}: positions and scales drawn from \canvit{}'s pretraining distribution, with
-    a fixed seed.
+  \item \emph{Random}: positions and scales drawn from \canvit{}'s pretraining distribution.
 \end{itemize}
-In the S5 runs the canvas encoder re-seeded its generator with seed $0$ at every call, and the
-draws depended on the batch size. Because the planner encodes the start frame in a batch of one,
-every start frame of every episode saw the same random viewpoints and the same C2F tile order,
-and goal frames saw draws that depended on their slot in the batch. The random and C2F ($t\ge2$)
-E2 numbers below therefore measure one fixed viewpoint sequence, not an average over viewpoints,
-and are pending a rerun with viewpoints drawn per frame.\todo{E2 random and C2F $t\ge2$ rerun
-with per-frame viewpoints}
+Random and C2F draws are seeded per frame from a hash of the frame's pixels, so the same frame
+always gets the same viewpoints and different frames get different ones. Our first E2 runs instead
+re-seeded the generator with seed $0$ at every call, so every start frame saw the same random
+viewpoints and the same C2F tile order; those runs were repeated (\cref{sec:protocol:e2}) and
+are not reported.
 
 \begin{figure}[tbp]
   \centering
