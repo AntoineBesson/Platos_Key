@@ -142,18 +142,11 @@ class DinoWMVideoFrames:
 
 def make_encoder(name: str, device, dtype):
     """S1 encoders by short name; ``canvit_{order}_t{n}`` is the CanViT canvas after n
-    glimpses (E2 per-glimpse-count maps), cached under its own name, never CanViT's."""
-    from pkw.encoders import build_encoder
-    from pkw.run.common import parse_canvas_donor
+    glimpses (E2 per-glimpse-count maps), cached under its own name, never CanViT's; the
+    control donors of ``pkw.run.controls`` (``dinov2_b``, ``dinov2_lr{N}``)."""
+    from pkw.run.controls import build_donor
 
-    parsed = parse_canvas_donor(name)
-    if parsed is None:
-        return build_encoder(name, device=device, dtype=dtype)
-    from pkw.active import build_canvas_encoder
-
-    enc = build_canvas_encoder(parsed[0], parsed[1], seed=0, device=device, dtype=dtype)
-    enc.model_id = name  # the canvas shares CanViT's id; keep its cache apart
-    return enc
+    return build_donor(name, device=device, dtype=dtype)
 
 
 def resolve_layers(spec: Sequence[str], depth: int) -> list[int]:
@@ -202,8 +195,10 @@ def cache_split(
             tok = g.tokens.to(torch.float16).cpu().numpy()
             if L not in tok_buf:
                 tok_buf[L] = np.lib.format.open_memmap(
-                    tmp_dir / f"{encoder.model_id}_L{L}_{split}.npy", mode="w+",
-                    dtype=np.float16, shape=(n, *tok.shape[1:]),
+                    tmp_dir / f"{encoder.model_id}_L{L}_{split}.npy",
+                    mode="w+",
+                    dtype=np.float16,
+                    shape=(n, *tok.shape[1:]),
                 )
                 if g.cls is not None:
                     cls_buf[L] = np.zeros((n, g.cls.shape[-1]), dtype=np.float16)
@@ -264,12 +259,24 @@ DTYPES = {"fp32": torch.float32, "fp16": torch.float16, "bf16": torch.bfloat16}
 def main(argv: Sequence[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument("--env", default="pusht")
-    p.add_argument("--data-dir", type=Path, required=True,
-                   help="DINO-WM dataset dir, e.g. $DATASET_DIR/pusht_noise (uses its train/)")
-    p.add_argument("--source", choices=["video", "dinowm"], default="video",
-                   help="video: {data-dir}/train mp4s (PushT); dinowm: DINO-WM's train subset")
-    p.add_argument("--ckpt-dir", type=Path, default=None,
-                   help="--source dinowm: checkpoint folder holding hydra.yaml")
+    p.add_argument(
+        "--data-dir",
+        type=Path,
+        required=True,
+        help="DINO-WM dataset dir, e.g. $DATASET_DIR/pusht_noise (uses its train/)",
+    )
+    p.add_argument(
+        "--source",
+        choices=["video", "dinowm"],
+        default="video",
+        help="video: {data-dir}/train mp4s (PushT); dinowm: DINO-WM's train subset",
+    )
+    p.add_argument(
+        "--ckpt-dir",
+        type=Path,
+        default=None,
+        help="--source dinowm: checkpoint folder holding hydra.yaml",
+    )
     p.add_argument("--split", choices=["fit", "val"], default="fit")
     p.add_argument("--encoders", nargs="+", default=["dinov2"])
     p.add_argument("--layers", nargs="+", default=["final"], help="final | mid | ints")
@@ -299,8 +306,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         source = DinoWMVideoFrames(a.data_dir / "train")
     split_path = a.out / "splits" / f"{a.env}_seed{a.seed}.json"
     split = load_or_make_split(
-        split_path, source.seq_lengths, seed=a.seed, stride=a.stride,
-        max_frames=a.max_frames, max_val_frames=a.max_val_frames,
+        split_path,
+        source.seq_lengths,
+        seed=a.seed,
+        stride=a.stride,
+        max_frames=a.max_frames,
+        max_val_frames=a.max_val_frames,
     )
     frame_ids = [tuple(f) for f in split[a.split]][: a.limit]
     sha = git_sha()
@@ -308,29 +319,59 @@ def main(argv: Sequence[str] | None = None) -> int:
     run_dir = a.results / "cache" / run_id
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "config.yaml").write_text(
-        yaml.safe_dump({**{k: str(v) for k, v in vars(a).items()}, "git_sha": sha,
-                        "grid": list(recipient_grid()), "split_file": str(split_path),
-                        "n_frames": len(frame_ids)})
+        yaml.safe_dump(
+            {
+                **{k: str(v) for k, v in vars(a).items()},
+                "git_sha": sha,
+                "grid": list(recipient_grid()),
+                "split_file": str(split_path),
+                "n_frames": len(frame_ids),
+            }
+        )
     )
     metrics: dict = {"git_sha": sha, "seed": a.seed, "n_frames": len(frame_ids), "encoders": {}}
     for name in a.encoders:
         enc = make_encoder(name, a.device, DTYPES[a.dtype])
         layers = resolve_layers(a.layers, getattr(enc, "depth", 0))
         t0 = time.time()
+        src = source
+        if hasattr(enc, "history_offsets"):  # E2 closed-loop canvases need earlier frames
+            from pkw.run.e2_closed import history_source
+
+            src = history_source(source, enc.history_offsets)
         paths = cache_split(
-            enc, source, frame_ids, layers, a.out, a.env, a.split, a.batch_size,
-            metadata={"seed": a.seed, "git_sha": sha, "grid": list(enc.grid),
-                      "split_file": split_path.name, "dtype": a.dtype, "run_id": run_id},
+            enc,
+            src,
+            frame_ids,
+            layers,
+            a.out,
+            a.env,
+            a.split,
+            a.batch_size,
+            metadata={
+                "seed": a.seed,
+                "git_sha": sha,
+                "grid": list(enc.grid),
+                "split_file": split_path.name,
+                "dtype": a.dtype,
+                "run_id": run_id,
+            },
         )
         metrics["encoders"][enc.model_id] = {
             "layers": layers,
             "seconds": round(time.time() - t0, 1),
             "grid_resized": bool(getattr(getattr(enc, "matcher", None), "resized", False)),
-            "files": {str(L): {"path": str(pth), "bytes": pth.stat().st_size}
-                      for L, pth in paths.items()},
+            "files": {
+                str(L): {"path": str(pth), "bytes": pth.stat().st_size} for L, pth in paths.items()
+            },
         }
-        log.info("%s: %d frames x %d layers in %.1fs", enc.model_id, len(frame_ids), len(layers),
-                 metrics["encoders"][enc.model_id]["seconds"])
+        log.info(
+            "%s: %d frames x %d layers in %.1fs",
+            enc.model_id,
+            len(frame_ids),
+            len(layers),
+            metrics["encoders"][enc.model_id]["seconds"],
+        )
         del enc
     (run_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
     log.info("wrote %s; add a line to docs/EXPERIMENTS.md", run_dir)

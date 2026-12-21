@@ -44,3 +44,68 @@ phases:
       map: [ridge]
       planner: [mpc_cem]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  # ---- Open TODOs from the S6 report (reports/paper/README.md), coded 15 Dec 2026. ----
+  - name: layers_siglip2         # SigLIP 2 ridge planned at layer 6, the layer whose rollouts
+    grid:                        # were best (step-1 MSE ratio 3.9 vs 7.3 at the final layer,
+      task: [pusht]              # held-out trajectories, 7 Dec); dinov3 was flat, so not run
+      donor: [siglip2]
+      layer: [6]
+      map: [ridge]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: floors_more_donors     # control (f): floors for V-JEPA 2 and CanViT, 20 episodes,
+    grid:                        # as the dinov3 / siglip2 floors
+      task: [pusht, wall]
+      donor: [vjepa2, canvit]
+      map: [random_orthogonal, shuffled_procrustes]
+      seed: [99, 100, 101, 102]
+  - name: noise_pusht            # control (a): native tokens + noise at the val residual of
+    grid:                        # the dinov3 rotation, ridge and MLP maps (pkw.run.controls)
+      task: [pusht]
+      donor: [dinov2]
+      map: [noise_iso+dinov3+procrustes, noise_cov+dinov3+procrustes,
+            noise_iso+dinov3+ridge, noise_cov+dinov3+ridge,
+            noise_iso+dinov3+mlp, noise_cov+dinov3+mlp]
+      seed: [99, 100, 101, 102]
+  - name: noise_wall
+    grid:
+      task: [wall]
+      donor: [dinov2]
+      map: [noise_iso+dinov3+procrustes, noise_cov+dinov3+procrustes,
+            noise_iso+dinov3+ridge, noise_cov+dinov3+ridge]
+      seed: [99, 100, 101, 102]
+  - name: positive_control       # control (b): DINOv2-B/14 -> DINOv2-S/14, same maps as dinov3
+    grid:
+      task: [pusht, wall]
+      donor: [dinov2_b]
+      map: [procrustes, ridge]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: lowres_native          # control (e): the recipient on frames downsampled to 128 px
+    grid:                        # (CanViT's glimpse size) and resized back; E2 at t = 1 without
+      task: [pusht, wall]        # glimpses
+      donor: [dinov2_lr128]
+      map: [identity]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: cross_domain           # control (i): maps fitted on ADE20K (pkw.run.xdomain, run it
+    grid:                        # first), planned on the task; 20 episodes as the floors
+      task: [pusht, wall]
+      donor: [dinov3]
+      map: [procrustes@ade20k, ridge@ade20k]
+      seed: [99, 100, 101, 102]
+  - name: wm_trained_map         # control (d): a linear map trained through the frozen predictor
+    grid:                        # (pkw.run.wm_map, from the ridge map; prep trains it)
+      task: [pusht, wall]
+      donor: [dinov3, siglip2]
+      map: [wm_linear]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: own_wm_ref             # control (c), 16 Dec 2026: DINO-WM retrained on the recipient's
+    grid:                        # own tokens with the donor runs' budget (donor_wm.sh DONOR=dinov2
+      task: [pusht]              # BATCH=16 EPOCHS=1 BPE=61929, half an epoch); plan it first,
+      donor: [dinov2]            # then decide the DINOv3 run
+      map: [own_wm]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: own_wm_donor           # the same budget on DINOv3's own tokens (needs a go)
+    grid:
+      task: [pusht]
+      donor: [dinov3]
+      map: [own_wm]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]

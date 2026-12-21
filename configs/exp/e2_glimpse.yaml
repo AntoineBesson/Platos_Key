@@ -28,3 +28,32 @@ phases:
       order: [c2f, eg_c2f, random]
       n_glimpses: [1, 2, 4, 8]
       seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]
+  - name: floor                  # control (e): E2 floor, a frame-shuffled map fitted per t on
+    overrides: {map_fit: per_t}  # canvases (15 Dec 2026); 20 episodes as the E1 floors
+    grid:
+      task: [pusht, wall]
+      order: [c2f]
+      n_glimpses: [1, 8]
+      map: [shuffled_procrustes]
+      seed: [99, 100, 101, 102]
+  # ---- E2 closed loop (15 Dec 2026, pkw.run.e2_closed). MPC capped at 5 rounds as in E0; each
+  # round adds n_glimpses glimpses of the current frame to the env's canvas (mode incremental).
+  # The fresh-mode MPC rows are its baseline: same planner, new canvas every round.
+  - name: closed_val             # map choice on the planning-val seeds 200 to 203 (20 episodes,
+    overrides: {mode: incremental, planner: mpc_cem}   # never used for evaluation): the
+    group_by: [task, order, n_glimpses, mode, map_fit, seed]
+    grid:                        # open-loop per-t map vs a map fitted on accumulated canvases
+      task: [pusht, wall]
+      order: [eg_c2f]
+      n_glimpses: [2]
+      map_fit: [per_t, accumulated]
+      seed: [200, 201, 202, 203]
+  - name: closed                 # evaluation; map_fit is set from closed_val before submitting
+    overrides: {planner: mpc_cem, map_fit: from_closed_val}
+    group_by: [task, order, n_glimpses, mode, seed]   # one seed (5 MPC episodes) per array task
+    grid:
+      task: [pusht, wall]
+      order: [eg_c2f]
+      n_glimpses: [1, 2, 4]
+      mode: [incremental, fresh]
+      seed: [99, 100, 101, 102, 103, 104, 105, 106, 107, 108]

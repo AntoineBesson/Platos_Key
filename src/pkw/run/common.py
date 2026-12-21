@@ -32,6 +32,9 @@ MODEL_IDS = {
     "canvit": "canvit_vitb16",
 }
 RECIPIENT = "dinov2"
+# Planning-val block (paper 4.2, fixed 15 Dec 2026): 4 seeds x 5 episodes, for planning-level
+# choices (closed-loop E2 map); never used for a reported number. Evaluation stays 99 to 108.
+PLANNING_VAL_SEEDS = (200, 201, 202, 203)
 
 FULL_SCENE_FIRST = ("c2f", "eg_c2f")  # orders whose first glimpse is the whole scene
 _CANVAS_DONOR = re.compile(r"^canvit_(c2f|eg_c2f|random)_t(\d+)$")
@@ -195,11 +198,12 @@ _ENCODERS: dict = {}
 
 
 def cached_encoder(donor: str, device):
-    """build_encoder(donor), kept across the jobs of one array task (one donor at a time)."""
+    """build_donor(donor) (S1 encoders and the control donors), kept across the jobs of one
+    array task (one donor at a time)."""
     k = (donor, str(device))
     if k not in _ENCODERS:
-        from pkw.encoders import build_encoder
+        from pkw.run.controls import build_donor
 
         _ENCODERS.clear()
-        _ENCODERS[k] = build_encoder(donor, device=device)
+        _ENCODERS[k] = build_donor(donor, device=device)
     return _ENCODERS[k]

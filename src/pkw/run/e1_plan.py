@@ -10,7 +10,9 @@ same seeds and so the same start and goal states, with every observation encoded
 ``planner``: ``cem`` is open-loop CEM (``plan.yaml planner=cem``, paper Table 8, E0's open-loop
 rows); ``mpc_cem`` is the task's plan config with MPC capped at 5 rounds (E0 decision).
 Retention divides by the E0 native success rate of the same task and planner
-(``pkw.run.summary``). ``--donor dinov2 --map identity`` reruns the native ceiling.
+(``pkw.run.summary``). ``--donor dinov2 --map identity`` reruns the native ceiling;
+``--map own_wm`` plans with a DINO-WM trained on the donor's own tokens (control (c),
+``pkw.run.donor_wm``), no map involved.
 """
 
 from __future__ import annotations
@@ -30,6 +32,10 @@ MPC_MAX_ITER = 5
 def plan_overrides(job: dict, ckpt_base: str | Path) -> tuple[str, list[str]]:
     """(config_name, Hydra overrides) for one E1 planning job, matching E0's settings."""
     model, _, plan_cfg = TASKS[job["task"]]
+    if job.get("map") == "own_wm":  # control (c): a world model trained on the donor's tokens
+        from pkw.run.donor_wm import own_wm_model
+
+        model = own_wm_model(job["task"], job["donor"])
     if job["planner"] == "cem":
         config_name = "plan"
         extra = ["planner=cem", f"goal_source={GOAL_SOURCE[job['task']]}"]
@@ -124,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
     job = plan_job(a.task, a.donor, a.layer, a.map, a.planner, a.seed, a.n_evals)
     guard_test_once(job, force=a.force)
     encoder, meta = None, {"map": "identity"}
-    if not (a.donor == "dinov2" and a.map == "identity"):
+    if a.map == "own_wm":  # the checkpoint's own encoder is the donor (pkw.run.donor_wm)
+        meta = {"map": "own_wm", "donor": a.donor}
+    elif not (a.donor == "dinov2" and a.map == "identity"):
         from pkw.run.common import cached_encoder
         from pkw.run.maps import get_map
         from pkw.wm.adapter import SwappedEncoder

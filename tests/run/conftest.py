@@ -117,3 +117,24 @@ class FakeTrajectories:
 @pytest.fixture
 def fake_data():
     return FakeTrajectories()
+
+
+def _unpatched(f):
+    while getattr(f, "__pkw_chunked__", False):
+        f = next(c.cell_contents for c in f.__closure__ if callable(c.cell_contents))
+    return f
+
+
+@pytest.fixture
+def dinowm_setup():
+    """pkw.wm.dinowm.setup(hub=False), undoing its global patch of the predictor attention
+    afterwards, so tests that check the unpatched module still see it."""
+    from pkw.wm.dinowm import setup
+
+    try:
+        setup(hub=False)
+        import models.vit as vit
+    except Exception as e:  # pragma: no cover
+        pytest.skip(f"DINO-WM not importable: {e}")
+    yield
+    vit.Attention.forward = _unpatched(vit.Attention.forward)
