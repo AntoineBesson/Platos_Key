@@ -198,3 +198,57 @@ def test_bootstrap_ci():
 def test_retention():
     assert retention(0.42, 0.84) == 0.5
     assert math.isnan(retention(0.1, 0.0))
+
+
+# -- audit fixes (17 Dec 2026) --------------------------------------------------------------
+
+
+def test_action_ranking_constant_cost_scores_chance_not_perfect():
+    """BUG-05: a constant cost ties every candidate; top-1 must be 1/K, not 1 (candidate 0)."""
+    from pkw.metrics.ranking import action_ranking
+
+    g = torch.Generator().manual_seed(0)
+    ref = torch.rand(50, 16, generator=g, dtype=torch.float64)
+    ref[:, 0] = -1.0  # the true actions are best, as in E1
+    r = action_ranking(torch.ones(50, 16, dtype=torch.float64), ref)
+    assert abs(r["top1_agree"] - 1 / 16) < 1e-12
+    expect = float(
+        (
+            (ref - ref.min(1, keepdim=True).values)
+            / (ref.max(1).values - ref.min(1).values)[:, None]
+        ).mean()
+    )
+    assert abs(r["regret"] - expect) < 1e-12
+    flat = action_ranking(ref, torch.ones(50, 16, dtype=torch.float64))
+    assert math.isnan(flat["top1_agree"]) and math.isnan(flat["regret"])
+
+
+def test_rankdata_nan_row_gives_nan_spearman():
+    """BUG-06: a NaN used to rank 0.5, ahead of the minimum."""
+    from pkw.metrics.stats import rankdata, spearman
+
+    assert torch.isnan(rankdata(torch.tensor([1.0, 2.0, float("nan")]))).all()
+    assert math.isnan(
+        spearman(torch.tensor([1.0, 2.0, float("nan")]), torch.tensor([1.0, 2.0, 3.0]))
+    )
+    rows = spearman(
+        torch.tensor([[1.0, 2.0, 3.0], [1.0, float("nan"), 3.0]]),
+        torch.tensor([[1.0, 2.0, 3.0]] * 2),
+    )
+    assert abs(float(rows[0]) - 1.0) < 1e-6 and torch.isnan(rows[1])
+
+
+def test_ratio_of_means_known_answer():
+    from pkw.metrics.stats import ratio_of_means_ci
+
+    num = torch.tensor([2.0, 4.0, 6.0, 8.0])
+    den = torch.tensor([1.0, 2.0, 3.0, 0.0])  # a zero window would blow up a mean of ratios
+    r = ratio_of_means_ci(num, den, n_boot=500)
+    assert abs(r["mean"] - 20 / 6) < 1e-12 and r["n"] == 4
+
+
+def test_bootstrap_ci_drops_inf():
+    from pkw.metrics.stats import bootstrap_ci
+
+    r = bootstrap_ci(torch.tensor([1.0, 2.0, float("inf"), float("nan")]), n_boot=200)
+    assert r["n"] == 2 and r["mean"] == 1.5

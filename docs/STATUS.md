@@ -140,3 +140,15 @@ None yet.
 ## Other change requests
 
 - (S1, 30 Nov 2026) Python 3.11 to 3.12 for `canvit-pytorch`. Approved by Antoine and done in PR #3.
+
+## Audit fixes (17 Dec 2026)
+
+- Source: an external adversarial audit of main at 859ef5d (21 findings, no sabotage found). Every finding was checked against the code; all reproduce. Branch `claude/project-thread-iptyxs`, stacked on PR #9.
+- Fixed in code, each with a test that fails before the fix:
+  - BUG-01 (critical): V-JEPA 2 ran at 224 px with the 256 px checkpoint's RoPE row length of 16, so 182 of 196 tokens had wrong (row, column) positions. `VJEPA2Encoder` now sets every RoPE attention layer's grid to the input grid. Cache id is now `vjepa2_vitl16_r14`; `get_map` refits any V-JEPA 2 map without that id. Every S5 V-JEPA 2 number (planning, floors, rollouts, geometry) is invalid. E3 is not affected (it runs V-JEPA 2 at 256 px).
+  - BUG-02: E2 fresh canvases re-seeded one generator per call, so with the CEM start frame deduplicated to batch 1, every episode's start saw the same random and C2F viewpoints, and draws depended on batch size and slot. `GlimpseCanvas(viewpoints="per_frame")` (default) seeds each scene from its pixels and the glimpse seed. Random and C2F (t >= 2, and random t = 1) canvas donors are now `canvit_{order}_t{n}_pf` and their E2 jobs carry `viewpoints: per_frame`, so S5 caches, maps and runs are never reused for them. EG-C2F and C2F t = 1 are unchanged. `PixelsRecorder` now weights calls by batch size.
+  - BUG-05 (ties in action ranking pick candidate 0), BUG-06 (NaN ranked first), BUG-07 (paired retention point over the shared seeds), BUG-10 (CUDA device and RNG, chunked val, ridge NaN alpha), BUG-11 (seed collisions raise; E0 keeps the run with most episodes), BUG-12 (git_sha backfill; rollout summary exports `swap_vs_native` and the ratio of means `mse_ratio_of_means`), RSN-01 (Procrustes docstring and tests: thin SVD is not Stiefel-optimal when d_s > d_t), RSN-02 (`geometry_vs_function` drops floors by default), BUG-08 (CI checks out the submodule; two tests that need hydra now skip without it).
+- Paper and docs: BUG-03 (pooled RQ2 used success, now retention: real maps retrieval rho 0.48 [0.15, 0.73]), BUG-09, RSN-03 to RSN-08 text fixes, V-JEPA 2 caveat, E2 fresh-seed C2F curve (seeds 103 to 108: 16/30, 15/30, 15/30).
+- Not fixed: BUG-04 (identical Wall/PushT random t = 2 geo_val_residual) needs the PC or cluster copy of the raw metrics; the E2 rerun regenerates that row anyway. BUG-13 minor guards (DedupEncoder with num_hist > 1, mknn on constant input, get_map seed in the file name) left for later. No Stiefel-optimal rotation map was added.
+- Reruns needed (each needs Antoine's go): see the PR. CPU only: rebuild the e1_plan, e1_rollout and e2 summaries with this code.
+- Tests: 239 passed, 15 skipped (CPU, with the submodule checked out). GPU hours: 0.

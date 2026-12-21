@@ -54,7 +54,7 @@ evaluation (\cref{tab:splits}).
     Split & Content & Used for \\
     \midrule
     fit & Up to $5{,}000$ frames (every 5th frame) from \dinowm{} training trajectories & Fitting maps \\
-    val & Up to $1{,}000$ frames from other training trajectories (disjoint episodes, seed 0) & Ridge $\lambda$, PCA $k$, epochs; geometric scores \\
+    val & Up to $1{,}000$ frames from other training trajectories (disjoint episodes, seed 0) & Ridge $\lambda$, PCA $k$ (trained maps: fixed $20$ epochs, val residual only logged); geometric scores \\
     planning val & $20$ episodes, seeds outside $99$ to $108$ \todo{fix seeds} & Planning-level decisions from 3 Dec 2026 on (closed-loop E2, E3) \\
     evaluation & $50$ planning episodes, seeds $99$ to $108$; held-out trajectories for rollouts & Every reported functional number; also the earlier decisions in \cref{sec:protocol:deviations} \\
     \bottomrule
@@ -117,10 +117,13 @@ for up to $10$ world-model steps ($5$ on \wall{}). At each horizon $k$ we comput
 similarity and mean squared error between the predicted visual latent and a target, and the
 paired ratio
 \begin{equation}
-  \rho(k) = \frac{\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{swap}}_k, \enc_t(o_k)\bigr)}
-                 {\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{nat}}_k, \enc_t(o_k)\bigr)} .
+  \rho(k) = \frac{1}{W}\sum_{w=1}^{W}
+    \frac{\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{swap}}_{k,w}, \enc_t(o_{k,w})\bigr)}
+         {\mathrm{MSE}\bigl(\hat{\z}^{\,\mathrm{nat}}_{k,w}, \enc_t(o_{k,w})\bigr)} ,
   \label{eq:ratio}
 \end{equation}
+the mean over the $W$ windows of the per-window ratio (a mean of ratios, not a ratio of mean
+errors, so windows with a small native error weigh heavily).
 The target in \cref{eq:ratio} is the native encoding of the true frame, so $\rho(k)$ also
 counts any bias that the map shares between all frames. Planning does not see that bias, since
 its goal is mapped too (\cref{sec:method:wm}). We therefore also report $\tilde\rho(k)$, the
@@ -132,7 +135,8 @@ rerun, \cref{sec:protocol:controls}}. H3 is read on both.
 one and $15$ copies with Gaussian noise of scale $0.1$ to $2.0$ in normalized action units.
 Each candidate is scored with the visual term of the cost \eqref{eq:cost} under the native
 and under the swapped encoder, the goal being encoded by the same encoder as the start, as in
-planning. We report the Spearman and Kendall correlations between the two rankings, the
+planning. The goal is the frame at the end of the window, so ranking uses a horizon of $10$
+world-model steps on \pusht{} (twice the planning horizon of $5$) and $5$ on \wall{}. We report the Spearman and Kendall correlations between the two rankings, the
 agreement on the best candidate (chance $1/16$), the normalized regret of the swapped choice
 under the native cost, and how often each side ranks the true actions first. Because planning
 adds a native proprioceptive term (\cref{eq:cost}), we also report ranking under the full cost
@@ -144,7 +148,9 @@ residual $\Fro{\mapf(\X)-\Y}/\Fro{\Yc}$ over tokens, and, on frame vectors obtai
 the $196$ tokens, retrieval top-1 against the $1{,}000$ val frames (chance $10^{-3}$), mKNN with
 $k=10$~\cite{huh2024platonic} and linear CKA~\cite{kornblith2019cka}. Retrieval and residual
 depend on the map; mKNN and CKA are computed on the unmapped donor and recipient tokens and
-describe the donor. RQ2 is analysed in \cref{sec:protocol:stats}.
+describe the donor. Linear CKA is the biased estimator on $1{,}000$ frame vectors, whose upward
+bias depends on the donor's width and spectrum, so CKA values are not comparable across donors
+of different width. RQ2 is analysed in \cref{sec:protocol:stats}.
 
 \paragraph{Readout tests.} Static heads trained on native tokens read the mapped tokens
 (\cref{tab:taxonomy}, static row):
@@ -287,8 +293,8 @@ because the ratio is unstable when native success is low. Rollout and probe metr
 bootstrapped over windows, images or frames. Every number is given with its episode, window or
 image count.
 
-RQ2 is exploratory. With $8$ configurations per task, the $95\%$ interval of a Spearman
-correlation is roughly $\pm0.7$ wide, and pooling across donors confounds the geometric score
+RQ2 is exploratory. With $18$ configurations per task ($14$ without floors), the $95\%$ interval of a Spearman
+correlation is still wide ($[0.34, 0.91]$ around $0.72$ for retrieval on \pusht{}), and pooling across donors confounds the geometric score
 with donor identity. We report three views: the correlation within each donor across maps,
 the correlation pooled across tasks with a bootstrap over configurations, and the raw scatter.
 

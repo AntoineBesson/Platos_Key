@@ -259,7 +259,7 @@ def _canonical(jobs: list[dict]) -> list[dict]:
             from pkw.run.e2_glimpse import glimpse_job
 
             # Validates the job (e.g. an unset closed-loop map) before anything is submitted.
-            glimpse_job(
+            g = glimpse_job(
                 j["task"],
                 j["order"],
                 j["n_glimpses"],
@@ -271,6 +271,9 @@ def _canonical(jobs: list[dict]) -> list[dict]:
                 mode=j.get("mode", "fresh"),
                 map_fit=j.get("map_fit", "t1"),
             )
+            if "viewpoints" in g and j.get("viewpoints") != g["viewpoints"]:
+                j = {**j, "viewpoints": g["viewpoints"]}  # per-frame draws (audit BUG-02)
+                j["key"] = job_key(j)
         if (
             j.get("exp") == "e2_glimpse"
             and j.get("map_fit") == "per_t"
